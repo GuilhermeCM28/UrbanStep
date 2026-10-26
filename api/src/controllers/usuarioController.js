@@ -1,0 +1,43 @@
+import bcrypt from 'bcryptjs';
+import { Usuario } from '../models/index.js';
+import { criarCrudController, faltando, pegarCampos } from '../utils/crudController.js';
+import { tratarErro } from '../utils/tratarErro.js';
+
+const CAMPOS = ['nome', 'email', 'telefone'];
+
+const crud = criarCrudController(Usuario, {
+  campos: CAMPOS,
+  filtros: ['email'],
+  naoEncontrado: 'Usuário não encontrado',
+});
+
+// O body traz "senha"; no banco só vai o hash
+const criar = async (req, res) => {
+  const ausentes = faltando(req.body, ['nome', 'email', 'senha']);
+  if (ausentes.length) return res.status(400).json({ error: `Campos obrigatórios: ${ausentes.join(', ')}` });
+
+  try {
+    const senhaHash = await bcrypt.hash(req.body.senha, 10);
+    const usuario = await Usuario.create({ ...pegarCampos(req.body, CAMPOS), senhaHash });
+    return res.status(201).json(usuario);
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
+
+const atualizar = async (req, res) => {
+  try {
+    const usuario = await Usuario.findByPk(req.params.id);
+    if (!usuario) return res.status(404).json({ error: 'Usuário não encontrado' });
+
+    const dados = pegarCampos(req.body, CAMPOS);
+    if (req.body?.senha) dados.senhaHash = await bcrypt.hash(req.body.senha, 10);
+
+    await usuario.update(dados);
+    return res.json(usuario);
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
+
+export default { ...crud, criar, atualizar };

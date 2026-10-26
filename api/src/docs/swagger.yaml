@@ -1,0 +1,1229 @@
+openapi: 3.0.3
+info:
+  title: UrbanStep API
+  version: 1.0.0
+  description: |
+    API do e-commerce de tênis UrbanStep.
+
+    - Valores monetários (`preco`, `total`, `valorFrete`...) chegam como **string** com 2 casas
+      (NUMERIC do Postgres), ex.: `"849.99"`.
+    - Datas sem fuso são interpretadas em horário de Brasília.
+    - Erros sempre no formato `{ "error": "mensagem" }`.
+servers:
+  - url: http://localhost:3333
+    description: Local / Docker
+
+tags:
+  - name: Saúde
+  - name: Usuários
+  - name: Medidas
+  - name: Marcas
+  - name: Categorias
+  - name: Produtos
+  - name: Estoque
+  - name: Pedidos
+  - name: Drops
+  - name: Reservas
+  - name: Trocas
+  - name: Alertas
+
+paths:
+  /health:
+    get:
+      tags: [Saúde]
+      summary: Verifica se a API está no ar
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+
+  # ---------------------------------------------------------------- USUÁRIOS
+  /usuarios:
+    get:
+      tags: [Usuários]
+      summary: Lista usuários
+      parameters:
+        - { name: email, in: query, schema: { type: string, format: email } }
+      responses:
+        '200':
+          description: Lista de usuários
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Usuario' } }
+        '500': { $ref: '#/components/responses/ErroInterno' }
+    post:
+      tags: [Usuários]
+      summary: Cria usuário
+      description: A senha é gravada como hash (bcrypt) e nunca é devolvida.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/UsuarioEntrada'
+                - required: [nome, email, senha]
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /usuarios/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Usuários]
+      summary: Busca usuário por id
+      responses:
+        '200':
+          description: Usuário
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Usuários]
+      summary: Atualiza usuário
+      description: Só os campos enviados são alterados. Enviar `senha` troca a senha.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsuarioEntrada' }
+      responses:
+        '200':
+          description: Usuário atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usuario' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+    delete:
+      tags: [Usuários]
+      summary: Remove usuário
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/EmUso' }
+
+  # ---------------------------------------------------------------- MEDIDAS
+  /usuarios/{usuarioId}/medidas:
+    parameters: [{ $ref: '#/components/parameters/UsuarioId' }]
+    get:
+      tags: [Medidas]
+      summary: Busca as medidas do usuário
+      responses:
+        '200':
+          description: Medidas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedidaUsuario' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Medidas]
+      summary: Cria ou substitui as medidas do usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/MedidaUsuarioEntrada'
+                - required: [tamanho]
+      responses:
+        '200':
+          description: Medidas salvas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MedidaUsuario' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+    delete:
+      tags: [Medidas]
+      summary: Remove as medidas do usuário
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /usuarios/{usuarioId}/produtos-no-tamanho:
+    parameters: [{ $ref: '#/components/parameters/UsuarioId' }]
+    get:
+      tags: [Medidas, Produtos]
+      summary: Produtos ativos com estoque no tamanho cadastrado do usuário
+      responses:
+        '200':
+          description: Produtos, cada um com o item de estoque daquele tamanho
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Produto' } }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /usuarios/{usuarioId}/troca-gratis:
+    parameters: [{ $ref: '#/components/parameters/UsuarioId' }]
+    get:
+      tags: [Trocas]
+      summary: Indica se o usuário ainda tem direito à troca grátis
+      description: Disponível enquanto o usuário não tiver nenhuma troca com status diferente de `recusada`.
+      responses:
+        '200':
+          description: Situação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  disponivel: { type: boolean }
+
+  # ---------------------------------------------------------------- MARCAS
+  /marcas:
+    get:
+      tags: [Marcas]
+      summary: Lista marcas
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Marca' } }
+    post:
+      tags: [Marcas]
+      summary: Cria marca
+      requestBody: { $ref: '#/components/requestBodies/Nome' }
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Marca' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /marcas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Marcas]
+      summary: Busca marca por id
+      responses:
+        '200':
+          description: Marca
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Marca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Marcas]
+      summary: Atualiza marca
+      requestBody: { $ref: '#/components/requestBodies/Nome' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Marca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+    delete:
+      tags: [Marcas]
+      summary: Remove marca
+      responses:
+        '204': { description: Removida }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/EmUso' }
+
+  # ---------------------------------------------------------------- CATEGORIAS
+  /categorias:
+    get:
+      tags: [Categorias]
+      summary: Lista categorias
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Categoria' } }
+    post:
+      tags: [Categorias]
+      summary: Cria categoria
+      requestBody: { $ref: '#/components/requestBodies/Nome' }
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /categorias/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Categorias]
+      summary: Busca categoria por id
+      responses:
+        '200':
+          description: Categoria
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Categorias]
+      summary: Atualiza categoria
+      requestBody: { $ref: '#/components/requestBodies/Nome' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Categoria' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+    delete:
+      tags: [Categorias]
+      summary: Remove categoria
+      responses:
+        '204': { description: Removida }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/EmUso' }
+
+  # ---------------------------------------------------------------- PRODUTOS
+  /produtos:
+    get:
+      tags: [Produtos]
+      summary: Lista produtos ativos com filtros avançados
+      description: |
+        A faixa de preço considera o preço promocional quando houver.
+        Com `tamanho`, só entram produtos com estoque naquele tamanho, e cada produto
+        vem com o item de estoque correspondente.
+      parameters:
+        - { name: marcaId, in: query, schema: { type: integer } }
+        - { name: categoriaId, in: query, schema: { type: integer } }
+        - { name: genero, in: query, schema: { $ref: '#/components/schemas/Genero' } }
+        - { name: precoMin, in: query, schema: { type: number }, example: 300 }
+        - { name: precoMax, in: query, schema: { type: number }, example: 1000 }
+        - { name: tamanho, in: query, schema: { type: integer, minimum: 30, maximum: 50 }, example: 41 }
+        - { name: busca, in: query, description: Trecho do nome (sem diferenciar maiúsculas), schema: { type: string }, example: air }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Produto' } }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+    post:
+      tags: [Produtos]
+      summary: Cria produto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ProdutoEntrada'
+                - required: [nome, marcaId, categoriaId, genero, preco]
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /produtos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Produtos]
+      summary: Busca produto por id (com marca, categoria e estoque por tamanho)
+      responses:
+        '200':
+          description: Produto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Produtos]
+      summary: Atualiza produto
+      description: Para tirar de venda prefira `ativo=false`; produto com vendas não pode ser removido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProdutoEntrada' }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Produto' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [Produtos]
+      summary: Remove produto
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/EmUso' }
+
+  # ---------------------------------------------------------------- ESTOQUE
+  /estoque:
+    get:
+      tags: [Estoque]
+      summary: Lista itens de estoque
+      parameters:
+        - { name: produtoId, in: query, schema: { type: integer } }
+        - { name: tamanho, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Estoque' } }
+    post:
+      tags: [Estoque]
+      summary: Cria item de estoque (produto + tamanho)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/EstoqueEntrada'
+                - required: [produtoId, tamanho]
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Estoque' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/Conflito' }
+
+  /estoque/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Estoque]
+      summary: Busca item de estoque por id
+      responses:
+        '200':
+          description: Item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Estoque' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Estoque]
+      summary: Atualiza item de estoque
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EstoqueEntrada' }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Estoque' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/Conflito' }
+    delete:
+      tags: [Estoque]
+      summary: Remove item de estoque
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/EmUso' }
+
+  # ---------------------------------------------------------------- PEDIDOS
+  /pedidos:
+    get:
+      tags: [Pedidos]
+      summary: Lista pedidos (mais recentes primeiro)
+      parameters:
+        - { name: usuarioId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusPedido' } }
+      responses:
+        '200':
+          description: Lista (sem os itens)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Pedido' } }
+    post:
+      tags: [Pedidos]
+      summary: Cria pedido
+      description: |
+        Preço unitário e total são calculados pela API (usa o preço promocional quando houver).
+        A baixa de estoque é atômica: se algum item não tiver quantidade, nada é gravado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PedidoEntrada' }
+      responses:
+        '201':
+          description: Pedido criado com os itens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoCompleto' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409':
+          description: Estoque insuficiente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { error: Estoque insuficiente para o item 19 }
+
+  /pedidos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pedidos]
+      summary: Busca pedido com os itens
+      responses:
+        '200':
+          description: Pedido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoCompleto' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /pedidos/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Pedidos]
+      summary: Altera o status do pedido
+      description: Cancelar devolve as quantidades ao estoque. Pedido cancelado não muda mais de status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/StatusPedido' }
+      responses:
+        '200':
+          description: Pedido atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PedidoCompleto' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/RegraDeNegocio' }
+
+  /pedidos/{pedidoId}/itens:
+    parameters:
+      - { name: pedidoId, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Pedidos]
+      summary: Lista os itens de um pedido
+      responses:
+        '200':
+          description: Itens
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ItemPedido' } }
+
+  /itens-pedido/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Pedidos]
+      summary: Busca um item de pedido
+      responses:
+        '200':
+          description: Item
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemPedido' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  # ---------------------------------------------------------------- DROPS
+  /drops:
+    get:
+      tags: [Drops]
+      summary: Lista drops com o total de reservas ativas
+      parameters:
+        - { name: produtoId, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Drop' } }
+    post:
+      tags: [Drops]
+      summary: Cria drop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/DropEntrada'
+                - required: [produtoId, inicioReservas, dataLancamento, quantidadeTotal]
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Drop' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /drops/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Drops]
+      summary: Busca drop por id
+      responses:
+        '200':
+          description: Drop
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Drop' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Drops]
+      summary: Atualiza drop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DropEntrada' }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Drop' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [Drops]
+      summary: Remove drop (e suas reservas)
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  # ---------------------------------------------------------------- RESERVAS
+  /reservas:
+    get:
+      tags: [Reservas]
+      summary: Lista reservas
+      parameters:
+        - { name: dropId, in: query, schema: { type: integer } }
+        - { name: usuarioId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusReserva' } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Reserva' } }
+    post:
+      tags: [Reservas]
+      summary: Reserva um par em um drop
+      description: |
+        Só é aceita entre `inicioReservas` e `dataLancamento` e enquanto houver vagas
+        (`quantidadeTotal`). Uma reserva por usuário em cada drop; quem cancelou pode reservar de novo.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dropId, usuarioId, tamanho]
+              properties:
+                dropId: { type: integer, example: 1 }
+                usuarioId: { type: integer, example: 2 }
+                tamanho: { $ref: '#/components/schemas/Tamanho' }
+      responses:
+        '201':
+          description: Reserva criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409':
+          description: Fora do período, esgotado ou usuário já reservou
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { error: Reservas esgotadas para este drop }
+
+  /reservas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Reservas]
+      summary: Busca reserva por id
+      responses:
+        '200':
+          description: Reserva
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Reservas]
+      summary: Altera o tamanho reservado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tamanho: { $ref: '#/components/schemas/Tamanho' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [Reservas]
+      summary: Remove reserva
+      responses:
+        '204': { description: Removida }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /reservas/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Reservas]
+      summary: Altera o status da reserva
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/StatusReserva' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reserva' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  # ---------------------------------------------------------------- TROCAS
+  /trocas:
+    get:
+      tags: [Trocas]
+      summary: Lista trocas
+      parameters:
+        - { name: itemPedidoId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusTroca' } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Troca' } }
+    post:
+      tags: [Trocas]
+      summary: Solicita troca de um item
+      description: |
+        Só para itens de pedidos **entregues**. A primeira troca do usuário é gratuita
+        (`gratuita=true`, frete zerado, `valorFrete` enviado é ignorado); as seguintes cobram `valorFrete`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itemPedidoId, motivo]
+              properties:
+                itemPedidoId: { type: integer, example: 1 }
+                motivo: { $ref: '#/components/schemas/MotivoTroca' }
+                novoTamanho: { $ref: '#/components/schemas/Tamanho' }
+                valorFrete: { type: number, example: 30 }
+      responses:
+        '201':
+          description: Troca criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Troca' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+        '409': { $ref: '#/components/responses/RegraDeNegocio' }
+
+  /trocas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Trocas]
+      summary: Busca troca por id
+      responses:
+        '200':
+          description: Troca
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Troca' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Trocas]
+      summary: Altera motivo ou novo tamanho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { $ref: '#/components/schemas/MotivoTroca' }
+                novoTamanho: { $ref: '#/components/schemas/Tamanho' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Troca' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [Trocas]
+      summary: Remove troca
+      responses:
+        '204': { description: Removida }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /trocas/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Trocas]
+      summary: Altera o status da troca
+      description: Recusar uma troca devolve ao usuário o direito à troca grátis.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/StatusTroca' }
+      responses:
+        '200':
+          description: Atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Troca' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  # ---------------------------------------------------------------- ALERTAS
+  /alertas:
+    get:
+      tags: [Alertas]
+      summary: Lista alertas
+      parameters:
+        - { name: usuarioId, in: query, schema: { type: integer } }
+        - { name: produtoId, in: query, schema: { type: integer } }
+        - { name: tipo, in: query, schema: { $ref: '#/components/schemas/TipoAlerta' } }
+        - { name: ativo, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Alerta' } }
+    post:
+      tags: [Alertas]
+      summary: Cria alerta de volta ao estoque ou de desconto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AlertaEntrada'
+                - required: [usuarioId, produtoId, tipo]
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerta' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /alertas/disparaveis:
+    get:
+      tags: [Alertas]
+      summary: Alertas ativos cuja condição já aconteceu
+      description: Tipo `estoque` → o produto (no tamanho, se informado) voltou a ter estoque. Tipo `desconto` → o produto tem preço promocional.
+      parameters:
+        - { name: usuarioId, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Alertas prontos para notificar
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AlertaDisparavel' } }
+
+  /alertas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Alertas]
+      summary: Busca alerta por id
+      responses:
+        '200':
+          description: Alerta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerta' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    put:
+      tags: [Alertas]
+      summary: 'Atualiza alerta (ex.: desativar após notificar)'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlertaEntrada' }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alerta' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+    delete:
+      tags: [Alertas]
+      summary: Remove alerta
+      responses:
+        '204': { description: Removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    UsuarioId:
+      name: usuarioId
+      in: path
+      required: true
+      schema: { type: integer }
+
+  requestBodies:
+    Nome:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nome]
+            properties:
+              nome: { type: string, maxLength: 60 }
+
+  responses:
+    RequisicaoInvalida:
+      description: Campos ausentes, formato inválido ou valor fora das regras do banco
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { error: 'Campos obrigatórios: nome, preco' }
+    NaoEncontrado:
+      description: Registro não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    Conflito:
+      description: Registro duplicado (campo único)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { error: Registro duplicado, campos: [nome] }
+    EmUso:
+      description: Registro referenciado por outros dados
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { error: 'Registro em uso por outros dados, não pode ser removido' }
+    RegraDeNegocio:
+      description: Operação não permitida pela regra de negócio
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+    ErroInterno:
+      description: Erro inesperado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+
+  schemas:
+    Erro:
+      type: object
+      properties:
+        error: { type: string }
+        campos: { type: array, items: { type: string } }
+        regra: { type: string, description: Nome do CHECK violado }
+        detalhe: { type: string }
+
+    Dinheiro:
+      type: string
+      pattern: '^\d+\.\d{2}$'
+      example: '849.99'
+    Tamanho:
+      type: integer
+      minimum: 30
+      maximum: 50
+      description: Numeração BR
+      example: 41
+    Genero:
+      type: string
+      enum: [masculino, feminino, unissex]
+    StatusPedido:
+      type: string
+      enum: [pendente, pago, enviado, entregue, cancelado]
+    StatusReserva:
+      type: string
+      enum: [ativa, confirmada, cancelada]
+    StatusTroca:
+      type: string
+      enum: [solicitada, aprovada, recusada, concluida]
+    MotivoTroca:
+      type: string
+      enum: [tamanho, defeito, arrependimento, outro]
+    TipoAlerta:
+      type: string
+      enum: [estoque, desconto]
+
+    Referencia:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+
+    UsuarioEntrada:
+      type: object
+      properties:
+        nome: { type: string, maxLength: 100, example: Ana Souza }
+        email: { type: string, format: email, example: ana@email.com }
+        senha: { type: string, format: password, writeOnly: true }
+        telefone: { type: string, maxLength: 20, example: '(49) 99999-0001' }
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        email: { type: string, format: email }
+        telefone: { type: string, nullable: true }
+        criadoEm: { type: string, format: date-time }
+
+    MedidaUsuarioEntrada:
+      type: object
+      properties:
+        tamanho: { $ref: '#/components/schemas/Tamanho' }
+        comprimentoPeCm: { type: number, example: 26.5 }
+        larguraPe: { type: string, enum: [estreito, normal, largo] }
+    MedidaUsuario:
+      allOf:
+        - $ref: '#/components/schemas/MedidaUsuarioEntrada'
+        - type: object
+          properties:
+            usuarioId: { type: integer }
+            comprimentoPeCm: { type: string, nullable: true, example: '26.5' }
+            atualizadoEm: { type: string, format: date-time }
+
+    Marca:
+      $ref: '#/components/schemas/Referencia'
+    Categoria:
+      $ref: '#/components/schemas/Referencia'
+
+    ProdutoEntrada:
+      type: object
+      properties:
+        nome: { type: string, maxLength: 120, example: Air Max 90 }
+        descricao: { type: string }
+        marcaId: { type: integer, example: 1 }
+        categoriaId: { type: integer, example: 2 }
+        genero: { $ref: '#/components/schemas/Genero' }
+        cor: { type: string, maxLength: 40 }
+        material: { type: string, maxLength: 40 }
+        preco: { type: number, example: 899.99 }
+        precoPromocional: { type: number, nullable: true, description: Deve ser menor que o preço }
+        ativo: { type: boolean, default: true }
+    Produto:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        descricao: { type: string, nullable: true }
+        marcaId: { type: integer }
+        categoriaId: { type: integer }
+        genero: { $ref: '#/components/schemas/Genero' }
+        cor: { type: string, nullable: true }
+        material: { type: string, nullable: true }
+        preco: { $ref: '#/components/schemas/Dinheiro' }
+        precoPromocional:
+          allOf: [{ $ref: '#/components/schemas/Dinheiro' }]
+          nullable: true
+        ativo: { type: boolean }
+        criadoEm: { type: string, format: date-time }
+        marca: { $ref: '#/components/schemas/Referencia' }
+        categoria: { $ref: '#/components/schemas/Referencia' }
+        estoque:
+          type: array
+          items: { $ref: '#/components/schemas/EstoqueResumo' }
+
+    EstoqueEntrada:
+      type: object
+      properties:
+        produtoId: { type: integer, example: 1 }
+        tamanho: { $ref: '#/components/schemas/Tamanho' }
+        quantidade: { type: integer, minimum: 0, default: 0, example: 5 }
+    EstoqueResumo:
+      type: object
+      properties:
+        id: { type: integer }
+        tamanho: { type: integer }
+        quantidade: { type: integer }
+    Estoque:
+      type: object
+      properties:
+        id: { type: integer }
+        produtoId: { type: integer }
+        tamanho: { type: integer }
+        quantidade: { type: integer }
+        produto: { $ref: '#/components/schemas/Referencia' }
+
+    PedidoEntrada:
+      type: object
+      required: [usuarioId, itens]
+      properties:
+        usuarioId: { type: integer, example: 2 }
+        itens:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [estoqueId, quantidade]
+            properties:
+              estoqueId: { type: integer, description: Item de estoque (produto + tamanho), example: 6 }
+              quantidade: { type: integer, minimum: 1, example: 1 }
+    Pedido:
+      type: object
+      properties:
+        id: { type: integer }
+        usuarioId: { type: integer }
+        status: { $ref: '#/components/schemas/StatusPedido' }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        criadoEm: { type: string, format: date-time }
+    PedidoCompleto:
+      allOf:
+        - $ref: '#/components/schemas/Pedido'
+        - type: object
+          properties:
+            itens:
+              type: array
+              items: { $ref: '#/components/schemas/ItemPedido' }
+    ItemPedido:
+      type: object
+      properties:
+        id: { type: integer }
+        pedidoId: { type: integer }
+        estoqueId: { type: integer }
+        quantidade: { type: integer }
+        precoUnitario: { $ref: '#/components/schemas/Dinheiro' }
+        estoque:
+          type: object
+          properties:
+            id: { type: integer }
+            tamanho: { type: integer }
+            produto: { $ref: '#/components/schemas/Referencia' }
+
+    DropEntrada:
+      type: object
+      properties:
+        produtoId: { type: integer, example: 6 }
+        inicioReservas: { type: string, example: '2026-11-01 10:00', description: Horário de Brasília }
+        dataLancamento: { type: string, example: '2026-11-15 10:00', description: Deve ser depois de inicioReservas }
+        quantidadeTotal: { type: integer, minimum: 1, example: 50 }
+    Drop:
+      type: object
+      properties:
+        id: { type: integer }
+        produtoId: { type: integer }
+        inicioReservas: { type: string, format: date-time }
+        dataLancamento: { type: string, format: date-time }
+        quantidadeTotal: { type: integer }
+        reservasAtivas: { type: integer, description: Reservas com status diferente de cancelada }
+        produto: { $ref: '#/components/schemas/Referencia' }
+
+    Reserva:
+      type: object
+      properties:
+        id: { type: integer }
+        dropId: { type: integer }
+        usuarioId: { type: integer }
+        tamanho: { type: integer }
+        status: { $ref: '#/components/schemas/StatusReserva' }
+        criadoEm: { type: string, format: date-time }
+
+    Troca:
+      type: object
+      properties:
+        id: { type: integer }
+        itemPedidoId: { type: integer }
+        motivo: { $ref: '#/components/schemas/MotivoTroca' }
+        novoTamanho: { type: integer, nullable: true }
+        gratuita: { type: boolean }
+        valorFrete: { $ref: '#/components/schemas/Dinheiro' }
+        status: { $ref: '#/components/schemas/StatusTroca' }
+        criadoEm: { type: string, format: date-time }
+
+    AlertaEntrada:
+      type: object
+      properties:
+        usuarioId: { type: integer, example: 1 }
+        produtoId: { type: integer, example: 5 }
+        tamanho:
+          type: integer
+          nullable: true
+          minimum: 30
+          maximum: 50
+          description: null = qualquer tamanho
+        tipo: { $ref: '#/components/schemas/TipoAlerta' }
+        ativo: { type: boolean, default: true }
+    Alerta:
+      type: object
+      properties:
+        id: { type: integer }
+        usuarioId: { type: integer }
+        produtoId: { type: integer }
+        tamanho: { type: integer, nullable: true }
+        tipo: { $ref: '#/components/schemas/TipoAlerta' }
+        ativo: { type: boolean }
+        criadoEm: { type: string, format: date-time }
+        produto: { $ref: '#/components/schemas/Referencia' }
+    AlertaDisparavel:
+      type: object
+      properties:
+        id: { type: integer }
+        usuarioId: { type: integer }
+        usuario: { type: string, description: Nome do usuário }
+        email: { type: string, format: email }
+        produtoId: { type: integer }
+        produto: { type: string, description: Nome do produto }
+        tamanho: { type: integer, nullable: true }
+        tipo: { $ref: '#/components/schemas/TipoAlerta' }

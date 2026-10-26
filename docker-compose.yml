@@ -1,0 +1,49 @@
+services:
+  banco:
+    build:
+      context: ./banco
+    container_name: urbanstep-banco
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: America/Sao_Paulo
+    ports:
+      # Porta no host: 5433 para não brigar com o Postgres instalado no Windows (5432).
+      # Do Windows/WSL, conecte em localhost:5433; entre containers continua banco:5432
+      - "${BANCO_PORTA_HOST:-5433}:5432"
+    volumes:
+      - banco-dados:/var/lib/postgresql/data
+    healthcheck:
+      # -h força TCP: durante o init o Postgres temporário só aceita socket local,
+      # e sem isso a api subiria antes de os scripts de banco/init terminarem
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  api:
+    build:
+      context: ./api
+    container_name: urbanstep-api
+    restart: unless-stopped
+    init: true
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Dentro da rede do compose o banco é achado pelo nome do serviço
+      DB_HOST: banco
+      DB_PORT: 5432
+      API_PORT: 3333
+      TZ: America/Sao_Paulo
+    ports:
+      - "${API_PORT:-3333}:3333"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+volumes:
+  banco-dados:
