@@ -1,6 +1,5 @@
 import { tratarErro } from './tratarErro.js';
 
-// Só repassa os campos permitidos que vieram preenchidos
 export const pegarCampos = (origem, campos) => Object.fromEntries(
   campos.filter((campo) => origem?.[campo] !== undefined).map((campo) => [campo, origem[campo]])
 );
@@ -9,13 +8,6 @@ export const faltando = (body, obrigatorios) => obrigatorios.filter(
   (campo) => body?.[campo] === undefined || body[campo] === null || body[campo] === ''
 );
 
-/**
- * Monta listar/buscarPorId/criar/atualizar/remover para um model.
- * - campos: o que o body pode gravar
- * - obrigatorios: exigidos no criar
- * - filtros: parâmetros de query aceitos no listar (igualdade simples)
- * - consulta: opções extras do find (include, attributes...)
- */
 export const criarCrudController = (Model, {
   campos,
   obrigatorios = [],

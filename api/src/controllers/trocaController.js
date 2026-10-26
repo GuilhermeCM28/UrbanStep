@@ -12,7 +12,6 @@ const crud = criarCrudController(Troca, {
   naoEncontrado: 'Troca não encontrada',
 });
 
-// Trocas recusadas não contam: o usuário mantém o direito à troca grátis
 const contarTrocasDoUsuario = (usuarioId, transaction) => Troca.count({
   where: { status: { [Op.ne]: 'recusada' } },
   include: [{
@@ -34,7 +33,6 @@ const trocaGratisDisponivel = async (req, res) => {
   }
 };
 
-// A primeira troca do usuário é gratuita (frete zerado); as seguintes cobram valorFrete
 const criar = async (req, res) => {
   const { itemPedidoId, motivo, novoTamanho, valorFrete } = req.body ?? {};
   if (!itemPedidoId || !motivo) return res.status(400).json({ error: 'itemPedidoId e motivo são obrigatórios' });
@@ -48,7 +46,6 @@ const criar = async (req, res) => {
       if (!item) throw new ErroNegocio(404, 'Item de pedido não encontrado');
       if (item.pedido.status !== 'entregue') throw new ErroNegocio(409, 'Só é possível trocar itens de pedidos entregues');
 
-      // Trava o usuário para que duas solicitações simultâneas não ganhem a troca grátis
       const { usuarioId } = item.pedido;
       await Usuario.findByPk(usuarioId, { transaction, lock: transaction.LOCK.UPDATE });
 

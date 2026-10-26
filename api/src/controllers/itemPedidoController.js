@@ -1,7 +1,6 @@
 import { Estoque, ItemPedido, Produto } from '../models/index.js';
 import { tratarErro } from '../utils/tratarErro.js';
 
-// Itens são criados junto com o pedido (pedidoController.criar); aqui é só leitura
 const listarPorPedido = async (req, res) => {
   try {
     const itens = await ItemPedido.findAll({

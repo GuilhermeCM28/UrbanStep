@@ -41,8 +41,6 @@ const buscarPorId = async (req, res) => {
   }
 };
 
-// Body: { usuarioId, itens: [{ estoqueId, quantidade }] }
-// Preço e total são calculados aqui, nunca aceitos do cliente
 const criar = async (req, res) => {
   const { usuarioId, itens } = req.body ?? {};
   if (!usuarioId || !Array.isArray(itens) || itens.length === 0) {
@@ -66,7 +64,6 @@ const criar = async (req, res) => {
           throw new ErroNegocio(400, `Item de estoque ${estoqueId} não encontrado ou produto inativo`);
         }
 
-        // Só baixa se ainda houver quantidade: duas compras do último par não passam juntas
         const [afetados] = await Estoque.update(
           { quantidade: sequelize.literal(`quantidade - ${quantidade}`) },
           { where: { id: estoqueId, quantidade: { [Op.gte]: quantidade } }, transaction }
@@ -89,7 +86,6 @@ const criar = async (req, res) => {
   }
 };
 
-// Cancelar devolve as quantidades ao estoque; pedido cancelado não muda mais
 const atualizarStatus = async (req, res) => {
   const { status } = req.body ?? {};
   if (!STATUS.includes(status)) {

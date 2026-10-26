@@ -13,7 +13,6 @@ const buscar = async (req, res) => {
   }
 };
 
-// PUT cria ou substitui: cada usuário tem uma única linha de medidas
 const salvar = async (req, res) => {
   if (!req.body?.tamanho) return res.status(400).json({ error: 'tamanho é obrigatório' });
 
@@ -38,7 +37,6 @@ const remover = async (req, res) => {
   }
 };
 
-// Produtos ativos com estoque no tamanho cadastrado do usuário
 const produtosNoTamanho = async (req, res) => {
   try {
     const medida = await MedidaUsuario.findByPk(req.params.usuarioId);

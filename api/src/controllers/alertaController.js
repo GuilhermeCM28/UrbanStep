@@ -12,8 +12,6 @@ const crud = criarCrudController(Alerta, {
   naoEncontrado: 'Alerta não encontrado',
 });
 
-// Alertas ativos cuja condição já aconteceu: voltou ao estoque ou entrou em promoção
-// ?usuarioId= filtra por usuário
 const disparaveis = async (req, res) => {
   try {
     const alertas = await sequelize.query(`

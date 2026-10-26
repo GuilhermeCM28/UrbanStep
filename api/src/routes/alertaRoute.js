@@ -1,7 +1,6 @@
 import controller from '../controllers/alertaController.js';
 
 export default (app) => {
-  // Antes de /alertas/:id, senão "disparaveis" seria lido como id
   app.get('/alertas/disparaveis', controller.disparaveis);
 
   app.get('/alertas', controller.listar);

@@ -10,7 +10,6 @@ RUN npm ci --omit=dev
 
 COPY src ./src
 
-# Não roda como root
 USER node
 
 EXPOSE 3333
