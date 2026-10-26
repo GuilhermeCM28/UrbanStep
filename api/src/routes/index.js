@@ -9,7 +9,6 @@ import reservaRoute from './reservaRoute.js';
 import trocaRoute from './trocaRoute.js';
 import alertaRoute from './alertaRoute.js';
 
-// Cada novo arquivo de rota entra aqui
 export default (app) => {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
 

@@ -11,7 +11,6 @@ const crud = criarCrudController(Usuario, {
   naoEncontrado: 'Usuário não encontrado',
 });
 
-// O body traz "senha"; no banco só vai o hash
 const criar = async (req, res) => {
   const ausentes = faltando(req.body, ['nome', 'email', 'senha']);
   if (ausentes.length) return res.status(400).json({ error: `Campos obrigatórios: ${ausentes.join(', ')}` });

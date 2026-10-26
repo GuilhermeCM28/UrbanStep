@@ -20,7 +20,6 @@ const criar = async (req, res) => {
 
   try {
     const reserva = await sequelize.transaction(async (transaction) => {
-      // Trava o drop para que reservas simultâneas não passem do limite
       const drop = await Drop.findByPk(dropId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!drop) throw new ErroNegocio(404, 'Drop não encontrado');
 
@@ -32,7 +31,6 @@ const criar = async (req, res) => {
       const ocupadas = await Reserva.count({ where: { dropId, status: { [Op.ne]: 'cancelada' } }, transaction });
       if (ocupadas >= drop.quantidadeTotal) throw new ErroNegocio(409, 'Reservas esgotadas para este drop');
 
-      // A tabela aceita uma reserva por usuário em cada drop: quem cancelou reaproveita a linha
       const existente = await Reserva.findOne({ where: { dropId, usuarioId }, transaction });
       if (existente) {
         if (existente.status !== 'cancelada') throw new ErroNegocio(409, 'Usuário já tem reserva neste drop');

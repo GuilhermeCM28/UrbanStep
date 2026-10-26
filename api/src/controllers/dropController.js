@@ -2,7 +2,6 @@ import { sequelize } from '../config/database.js';
 import { Drop, Produto } from '../models/index.js';
 import { criarCrudController } from '../utils/crudController.js';
 
-// "Drop" é o alias da tabela drops na consulta gerada pelo Sequelize
 const reservasAtivas = sequelize.literal(
   `(SELECT COUNT(*)::int FROM reservas r WHERE r.drop_id = "Drop".id AND r.status <> 'cancelada')`
 );

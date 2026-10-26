@@ -11,7 +11,6 @@ import Reserva from './reservaModel.js';
 import Troca from './trocaModel.js';
 import Alerta from './alertaModel.js';
 
-// Associações ficam aqui para os controllers sempre importarem os models já ligados
 Usuario.hasOne(MedidaUsuario, { foreignKey: 'usuarioId', as: 'medida' });
 MedidaUsuario.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
 

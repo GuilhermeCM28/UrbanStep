@@ -15,7 +15,6 @@ const crud = criarCrudController(Produto, {
   naoEncontrado: 'Produto não encontrado',
 });
 
-// Filtros avançados: ?marcaId=&categoriaId=&genero=&precoMin=&precoMax=&tamanho=&busca=
 const listar = async (req, res) => {
   try {
     const { marcaId, categoriaId, genero, precoMin, precoMax, tamanho, busca } = req.query;
@@ -26,7 +25,6 @@ const listar = async (req, res) => {
     if (genero) filtro.genero = genero;
     if (busca) filtro.nome = { [Op.iLike]: `%${busca}%` };
 
-    // A faixa de preço considera o preço promocional quando houver
     const precoFinal = fn('COALESCE', col('preco_promocional'), col('preco'));
     const faixa = [];
     if (precoMin) faixa.push(where(precoFinal, Op.gte, precoMin));
@@ -34,7 +32,6 @@ const listar = async (req, res) => {
     if (faixa.length) filtro[Op.and] = faixa;
 
     const include = [...comMarcaECategoria];
-    // Com tamanho, só entram produtos que têm aquele tamanho disponível
     if (tamanho) {
       include.push({
         model: Estoque,

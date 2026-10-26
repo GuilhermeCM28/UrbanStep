@@ -14,7 +14,6 @@ const Usuario = sequelize.define('Usuario', {
   updatedAt: false,
 });
 
-// O hash da senha nunca sai na resposta da API
 Usuario.prototype.toJSON = function () {
   const { senhaHash, ...dados } = this.get();
   return dados;

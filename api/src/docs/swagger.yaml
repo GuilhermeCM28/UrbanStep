@@ -42,7 +42,6 @@ paths:
                 properties:
                   status: { type: string, example: ok }
 
-  # ---------------------------------------------------------------- USUÁRIOS
   /usuarios:
     get:
       tags: [Usuários]
@@ -114,7 +113,6 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/EmUso' }
 
-  # ---------------------------------------------------------------- MEDIDAS
   /usuarios/{usuarioId}/medidas:
     parameters: [{ $ref: '#/components/parameters/UsuarioId' }]
     get:
@@ -181,7 +179,6 @@ paths:
                 properties:
                   disponivel: { type: boolean }
 
-  # ---------------------------------------------------------------- MARCAS
   /marcas:
     get:
       tags: [Marcas]
@@ -237,7 +234,6 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/EmUso' }
 
-  # ---------------------------------------------------------------- CATEGORIAS
   /categorias:
     get:
       tags: [Categorias]
@@ -293,7 +289,6 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/EmUso' }
 
-  # ---------------------------------------------------------------- PRODUTOS
   /produtos:
     get:
       tags: [Produtos]
@@ -373,7 +368,6 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/EmUso' }
 
-  # ---------------------------------------------------------------- ESTOQUE
   /estoque:
     get:
       tags: [Estoque]
@@ -444,7 +438,6 @@ paths:
         '404': { $ref: '#/components/responses/NaoEncontrado' }
         '409': { $ref: '#/components/responses/EmUso' }
 
-  # ---------------------------------------------------------------- PEDIDOS
   /pedidos:
     get:
       tags: [Pedidos]
@@ -547,7 +540,6 @@ paths:
               schema: { $ref: '#/components/schemas/ItemPedido' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
-  # ---------------------------------------------------------------- DROPS
   /drops:
     get:
       tags: [Drops]
@@ -614,7 +606,6 @@ paths:
         '204': { description: Removido }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
-  # ---------------------------------------------------------------- RESERVAS
   /reservas:
     get:
       tags: [Reservas]
@@ -722,7 +713,6 @@ paths:
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
-  # ---------------------------------------------------------------- TROCAS
   /trocas:
     get:
       tags: [Trocas]
@@ -827,7 +817,6 @@ paths:
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
         '404': { $ref: '#/components/responses/NaoEncontrado' }
 
-  # ---------------------------------------------------------------- ALERTAS
   /alertas:
     get:
       tags: [Alertas]
