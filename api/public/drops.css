@@ -56,6 +56,9 @@
 .drop-empty { grid-column: 1 / -1; padding: 35px 0; color: var(--muted); font-size: 13px; }
 .drop-reserve { width: 100%; margin-top: 20px; }
 .drop-reserve:disabled { cursor: not-allowed; opacity: .5; }
+.drop-leave { display: block; margin: 12px auto 0; padding: 4px 0; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.drop-leave:hover { color: #a53d2a; }
+.drop-leave:disabled { cursor: wait; opacity: .5; }
 .reservation-dialog { position: fixed; width: min(440px, calc(100vw - 32px)); padding: 28px; }
 .reservation-dialog[open] { display: block; }
 .reservation-content { display: flex; flex-direction: column; gap: 10px; }

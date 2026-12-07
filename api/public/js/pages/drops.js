@@ -26,7 +26,8 @@ const elements = {
 const state = {
   session: GUEST_SESSION,
   drops: [],
-  reservedDropIds: new Set(),
+  // Reserva ativa do cliente em cada drop (dropId -> reserva).
+  reservations: new Map(),
   activeDrop: null,
   submittingReservation: false,
 };
@@ -125,9 +126,10 @@ function renderDrop(drop, index, now) {
   capacity.append(label, progress);
   card.append(capacity);
 
-  const alreadyReserved = state.reservedDropIds.has(Number(drop.id));
+  const reservation = state.reservations.get(Number(drop.id));
+  const alreadyReserved = Boolean(reservation);
   const reserveLabel = alreadyReserved
-    ? 'Você já reservou'
+    ? `Você reservou · tam. ${reservation.tamanho}`
     : status.label !== 'Reservas abertas'
       ? status.label
       : reserveActionLabel();
@@ -136,6 +138,13 @@ function renderDrop(drop, index, now) {
   reserve.disabled = alreadyReserved || status.label !== 'Reservas abertas' || state.session.staff;
   reserve.addEventListener('click', () => beginReservation(drop));
   card.append(reserve);
+
+  if (reservation?.status === 'ativa' && now < parseDropDate(drop.dataLancamento)) {
+    const leave = createElement('button', 'drop-leave', 'Sair do drop');
+    leave.type = 'button';
+    leave.addEventListener('click', () => leaveDrop(drop, reservation, leave));
+    card.append(leave);
+  }
   return card;
 }
 
@@ -249,6 +258,38 @@ async function beginReservation(drop) {
   }
 }
 
+async function loadReservations() {
+  if (!state.session.customer) return;
+  const reservations = await api('/reservas');
+  state.reservations = new Map(reservations
+    .filter((reservation) => reservation.status !== 'cancelada')
+    .map((reservation) => [Number(reservation.dropId), reservation]));
+}
+
+async function leaveDrop(drop, reservation, button) {
+  const name = drop.produto?.nome ?? `Drop #${drop.id}`;
+  if (!window.confirm(`Sair do drop ${name}? Sua reserva será cancelada e a vaga ficará disponível para outra pessoa.`)) return;
+  button.disabled = true;
+  elements.message.textContent = '';
+  try {
+    await api(`/reservas/${reservation.id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'cancelada' }),
+    });
+    state.reservations.delete(Number(drop.id));
+    await loadDrops();
+    elements.message.textContent = `Você saiu do drop ${name}.`;
+  } catch (error) {
+    if (error.status === 401) {
+      redirectToLogin();
+      return;
+    }
+    elements.message.textContent = error.message;
+    elements.message.classList.add('is-error');
+    button.disabled = false;
+  }
+}
+
 async function submitReservation() {
   if (!state.activeDrop || !elements.reservationSize.value || state.submittingReservation) return;
   state.submittingReservation = true;
@@ -265,7 +306,7 @@ async function submitReservation() {
         tamanho: Number(elements.reservationSize.value),
       }),
     });
-    state.reservedDropIds.add(Number(state.activeDrop.id));
+    await loadReservations();
     elements.reservationDialog.close();
     window.history.replaceState(null, '', '/drops.html');
     await loadDrops();
@@ -351,10 +392,7 @@ async function initialize() {
 
   if (state.session.customer) {
     try {
-      const reservations = await api('/reservas');
-      state.reservedDropIds = new Set(reservations
-        .filter((reservation) => reservation.status !== 'cancelada')
-        .map((reservation) => Number(reservation.dropId)));
+      await loadReservations();
     } catch (error) {
       if (error.status !== 401) elements.message.textContent = error.message;
     }

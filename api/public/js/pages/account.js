@@ -100,8 +100,39 @@ function renderReservations(reservations) {
       createElement('p', 'account-item-detail', `Tamanho ${reservation.tamanho} · ${reservation.status} · ${formatDate(reservation.criadoEm)}`),
     );
     row.append(main);
+    if (canLeaveDrop(reservation)) row.append(createLeaveButton(reservation, product));
     elements.reservationList.append(row);
   }
+}
+
+function canLeaveDrop(reservation) {
+  if (reservation.status !== 'ativa') return false;
+  const launch = new Date(reservation.drop?.dataLancamento);
+  return Number.isNaN(launch.getTime()) || Date.now() < launch.getTime();
+}
+
+function createLeaveButton(reservation, product) {
+  const button = createElement('button', 'account-item-action', 'Sair do drop');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    if (!window.confirm(`Sair do drop ${product}? Sua reserva será cancelada.`)) return;
+    button.disabled = true;
+    try {
+      await api(`/reservas/${reservation.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'cancelada' }),
+      });
+      renderReservations(await api('/reservas'));
+    } catch (error) {
+      if (error.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      elements.profileMessage.textContent = error.message;
+      button.disabled = false;
+    }
+  });
+  return button;
 }
 
 async function loadSection(container, path, render) {

@@ -109,8 +109,18 @@ const atualizarStatus = async (req, res) => {
   try {
     const reserva = await Reserva.findByPk(req.params.id);
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada' });
-    if (req.auth?.accountType === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
-      return res.status(404).json({ error: 'Reserva não encontrada' });
+    if (req.auth?.accountType === 'customer') {
+      if (Number(reserva.usuarioId) !== req.auth.id) {
+        return res.status(404).json({ error: 'Reserva não encontrada' });
+      }
+      // O cliente só pode sair de uma reserva ainda ativa e antes do lançamento do drop.
+      if (reserva.status !== 'ativa') {
+        return res.status(409).json({ error: 'Só é possível sair de reservas ativas' });
+      }
+      const drop = await Drop.findByPk(reserva.dropId);
+      if (drop && new Date() >= drop.dataLancamento) {
+        return res.status(409).json({ error: 'O drop já foi lançado; a reserva não pode mais ser cancelada' });
+      }
     }
 
     await reserva.update({ status });
