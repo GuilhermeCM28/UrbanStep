@@ -475,6 +475,15 @@ async function initialize() {
       }
       window.history.replaceState(null, '', '/#catalogo');
     }
+
+    const requestedProductId = Number(new URLSearchParams(window.location.search).get('produto'));
+    if (Number.isInteger(requestedProductId) && requestedProductId > 0) {
+      const product = state.products.find((item) => Number(item.id) === requestedProductId);
+      if (product) {
+        openProduct(product);
+        window.history.replaceState(null, '', '/#catalogo');
+      }
+    }
   } catch (error) {
     showCatalogMessage(`${error.message} Verifique se a API está em execução e tente recarregar a página.`, true);
   }

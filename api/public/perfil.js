@@ -79,7 +79,12 @@ function renderSavedItems(items) {
 
   for (const item of items) {
     const row = createElement('article', 'account-item');
-    const main = createElement('div', 'account-item-main');
+    const main = createElement(item.produto ? 'a' : 'div', 'account-item-main');
+    if (item.produto) {
+      main.classList.add('account-item-link');
+      main.href = `/?produto=${encodeURIComponent(item.produtoId)}#catalogo`;
+      main.setAttribute('aria-label', `Ver detalhes de ${item.produto.nome}`);
+    }
     const product = item.produto;
     main.append(
       createElement('p', 'account-item-title', product?.nome ?? `Produto #${item.produtoId}`),
