@@ -10,6 +10,7 @@ import Drop from './dropModel.js';
 import Reserva from './reservaModel.js';
 import Troca from './trocaModel.js';
 import Alerta from './alertaModel.js';
+import ItemSalvo from './itemSalvoModel.js';
 
 Usuario.hasOne(MedidaUsuario, { foreignKey: 'usuarioId', as: 'medida' });
 MedidaUsuario.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
@@ -50,7 +51,13 @@ Alerta.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
 Produto.hasMany(Alerta, { foreignKey: 'produtoId', as: 'alertas' });
 Alerta.belongsTo(Produto, { foreignKey: 'produtoId', as: 'produto' });
 
+Usuario.hasMany(ItemSalvo, { foreignKey: 'usuarioId', as: 'itensSalvos' });
+ItemSalvo.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
+
+Produto.hasMany(ItemSalvo, { foreignKey: 'produtoId', as: 'salvoPor' });
+ItemSalvo.belongsTo(Produto, { foreignKey: 'produtoId', as: 'produto' });
+
 export {
   Usuario, MedidaUsuario, Marca, Categoria, Produto, Estoque,
-  Pedido, ItemPedido, Drop, Reserva, Troca, Alerta,
+  Pedido, ItemPedido, Drop, Reserva, Troca, Alerta, ItemSalvo,
 };

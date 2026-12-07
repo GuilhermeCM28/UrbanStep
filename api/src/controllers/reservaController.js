@@ -1,6 +1,6 @@
 import { Op } from 'sequelize';
 import { sequelize } from '../config/database.js';
-import { Drop, Reserva } from '../models/index.js';
+import { Drop, Produto, Reserva } from '../models/index.js';
 import { criarCrudController, pegarCampos } from '../utils/crudController.js';
 import { ErroNegocio, tratarErro } from '../utils/tratarErro.js';
 
@@ -16,7 +16,15 @@ const listar = async (req, res) => {
   try {
     const where = pegarCampos(req.query, ['dropId', 'usuarioId', 'status']);
     if (req.auth?.role === 'customer') where.usuarioId = req.auth.id;
-    const reservas = await Reserva.findAll({ where, order: [['id', 'ASC']] });
+    const reservas = await Reserva.findAll({
+      where,
+      include: [{
+        model: Drop,
+        as: 'drop',
+        include: [{ model: Produto, as: 'produto', attributes: ['id', 'nome'] }],
+      }],
+      order: [['id', 'DESC']],
+    });
     return res.json(reservas);
   } catch (error) {
     return tratarErro(res, error);
@@ -42,7 +50,10 @@ const criar = async (req, res) => {
   if (!dropId || !usuarioId || !tamanho) {
     return res.status(400).json({ error: 'dropId, usuarioId e tamanho são obrigatórios' });
   }
-  if (req.auth?.role === 'customer' && Number(req.body?.usuarioId) !== req.auth.id) {
+  if (req.auth?.role === 'customer'
+    && req.body?.usuarioId !== undefined
+    && req.body?.usuarioId !== null
+    && Number(req.body.usuarioId) !== req.auth.id) {
     return res.status(403).json({ error: 'Só é possível criar reservas para a própria conta' });
   }
 

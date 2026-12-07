@@ -51,7 +51,17 @@
 .drop-progress { height: 4px; margin-top: 8px; overflow: hidden; background: #eeede8; }
 .drop-progress span { display: block; height: 100%; background: #6a7964; }
 .drop-empty { grid-column: 1 / -1; padding: 35px 0; color: var(--muted); font-size: 13px; }
-.drops-panel-link { justify-self: end; color: var(--muted); font-size: 12px; text-underline-offset: 3px; }
+.drop-reserve { width: 100%; margin-top: 20px; }
+.drop-reserve:disabled { cursor: not-allowed; opacity: .5; }
+.reservation-dialog { position: fixed; width: min(440px, calc(100vw - 32px)); padding: 28px; }
+.reservation-dialog[open] { display: block; }
+.reservation-content { display: flex; flex-direction: column; gap: 10px; }
+.reservation-content .eyebrow { margin-bottom: 0; }
+.reservation-content h2 { margin: 0; font-size: 22px; }
+.reservation-content select { width: 100%; }
+.reservation-content .button { width: 100%; margin-top: 8px; }
+.reservation-message { min-height: 18px; margin: 0; color: var(--muted); font-size: 11px; }
+.reservation-message.is-error { color: #a53d2a; }
 
 @media (max-width: 700px) {
   .drops-intro { min-height: 210px; padding: 44px 0 32px; }
@@ -60,7 +70,6 @@
 }
 
 @media (max-width: 620px) {
-  .drops-panel-link { font-size: 11px; }
   .drops-intro { align-items: flex-start; flex-direction: column; justify-content: end; gap: 15px; }
   .drops-refresh { min-height: 34px; }
   .drops-heading h2 { font-size: 20px; }

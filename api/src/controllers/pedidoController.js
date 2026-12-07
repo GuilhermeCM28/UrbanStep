@@ -26,6 +26,7 @@ const listar = async (req, res) => {
 
     const pedidos = await Pedido.findAll({
       where,
+      ...comItens,
       order: [['id', 'DESC']],
     });
     return res.json(pedidos);

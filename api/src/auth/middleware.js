@@ -10,6 +10,9 @@ const publicGetRoutes = [
 ];
 
 const customerRoute = (method, path, body, userId) => {
+  if (path === '/itens-salvos') return ['GET', 'POST'].includes(method);
+  if (/^\/itens-salvos\/\d+$/.test(path)) return method === 'DELETE';
+
   const userPath = path.match(/^\/usuarios\/(\d+)(?:\/(medidas|produtos-no-tamanho|troca-gratis))?$/);
   if (userPath && Number(userPath[1]) === userId) {
     if (!userPath[2]) return ['GET', 'PUT', 'DELETE'].includes(method);
@@ -27,7 +30,10 @@ const customerRoute = (method, path, body, userId) => {
 
   if (path === '/reservas') {
     if (method === 'GET') return true;
-    return method === 'POST' && Number(body?.usuarioId) === userId;
+    return method === 'POST'
+      && (body?.usuarioId === undefined
+        || body?.usuarioId === null
+        || Number(body.usuarioId) === userId);
   }
   if (/^\/reservas\/\d+$/.test(path)) return ['GET', 'PUT', 'DELETE'].includes(method);
   if (/^\/reservas\/\d+\/status$/.test(path)) {
@@ -61,6 +67,11 @@ export const authorizeApiRequest = (req, res, next) => {
   if (method === 'POST' && path === '/usuarios') return next();
 
   if (!req.auth) return res.status(401).json({ error: 'Autenticação necessária' });
+  if (path === '/itens-salvos' || /^\/itens-salvos\/\d+$/.test(path)) {
+    if (req.auth.role !== 'customer') {
+      return res.status(403).json({ error: 'Esta operação é exclusiva para contas de cliente' });
+    }
+  }
   if (req.auth.role === 'admin') return next();
   if (customerRoute(method, path, req.body, req.auth.id)) return next();
   return res.status(403).json({ error: 'Operação não autorizada para este usuário' });

@@ -8,6 +8,7 @@ import dropRoute from './dropRoute.js';
 import reservaRoute from './reservaRoute.js';
 import trocaRoute from './trocaRoute.js';
 import alertaRoute from './alertaRoute.js';
+import itemSalvoRoute from './itemSalvoRoute.js';
 
 export default (app) => {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
@@ -22,4 +23,5 @@ export default (app) => {
   reservaRoute(app);
   trocaRoute(app);
   alertaRoute(app);
+  itemSalvoRoute(app);
 };

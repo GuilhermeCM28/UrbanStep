@@ -5,6 +5,8 @@ const state = {
   cart: [],
   selectedProduct: null,
   selectedSize: null,
+  currentUser: null,
+  savedProductIds: new Set(),
   checkoutMode: 'register',
   toastTimer: null,
 };
@@ -188,7 +190,52 @@ function openProduct(product) {
   }
 
   renderSizeOptions(sizes);
+  updateSaveButton();
   elements.productDialog.showModal();
+}
+
+function updateSaveButton() {
+  const button = document.querySelector('#save-product');
+  const saved = state.savedProductIds.has(Number(state.selectedProduct?.id));
+  button.textContent = saved ? 'Remover dos itens salvos' : 'Salvar produto';
+  button.setAttribute('aria-pressed', String(saved));
+}
+
+function openLoginForSaving(productId) {
+  const returnTo = `/?salvar=${encodeURIComponent(productId)}`;
+  window.location.href = `/perfil.html?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
+async function toggleSavedProduct() {
+  const product = state.selectedProduct;
+  if (!product) return;
+  if (!state.currentUser) {
+    openLoginForSaving(product.id);
+    return;
+  }
+
+  const saved = state.savedProductIds.has(Number(product.id));
+  try {
+    if (saved) {
+      await api(`/itens-salvos/${product.id}`, { method: 'DELETE' });
+      state.savedProductIds.delete(Number(product.id));
+      showToast('Produto removido dos itens salvos.');
+    } else {
+      await api('/itens-salvos', {
+        method: 'POST',
+        body: JSON.stringify({ produtoId: product.id }),
+      });
+      state.savedProductIds.add(Number(product.id));
+      showToast('Produto salvo na sua conta.');
+    }
+    updateSaveButton();
+  } catch (error) {
+    if (error.status === 401) {
+      openLoginForSaving(product.id);
+      return;
+    }
+    showToast(error.message);
+  }
 }
 
 function renderSizeOptions(sizes) {
@@ -378,6 +425,7 @@ function bindEvents() {
     });
   });
   document.querySelector('#add-to-cart').addEventListener('click', addToCart);
+  document.querySelector('#save-product').addEventListener('click', toggleSavedProduct);
   document.querySelector('#start-checkout').addEventListener('click', () => {
     elements.cartSummary.hidden = true;
     elements.checkoutForm.hidden = false;
@@ -403,9 +451,30 @@ async function initialize() {
 
     state.products = products;
     state.stock = stock;
+    try {
+      const user = await (window.accountSessionPromise ?? api('/auth/me'));
+      if (user?.role === 'customer') {
+        state.currentUser = user;
+        const savedItems = await api('/itens-salvos');
+        state.savedProductIds = new Set(savedItems.map((item) => Number(item.produtoId)));
+      }
+    } catch (error) {
+      if (error.status !== 401) showToast(error.message);
+    }
+
     populateFilters(brands, categories);
     showCatalogMessage('');
     renderProducts();
+
+    const savedProductId = Number(new URLSearchParams(window.location.search).get('salvar'));
+    if (state.currentUser && Number.isInteger(savedProductId) && savedProductId > 0) {
+      const product = state.products.find((item) => Number(item.id) === savedProductId);
+      if (product && !state.savedProductIds.has(savedProductId)) {
+        state.selectedProduct = product;
+        await toggleSavedProduct();
+      }
+      window.history.replaceState(null, '', '/#catalogo');
+    }
   } catch (error) {
     showCatalogMessage(`${error.message} Verifique se a API está em execução e tente recarregar a página.`, true);
   }

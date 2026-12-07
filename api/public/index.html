@@ -6,8 +6,9 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Encontre seu próximo par na UrbanStep.">
     <title>UrbanStep — Tênis para todos os dias</title>
-    <link rel="stylesheet" href="/styles.css?v=drops-20261207">
-    <script src="/app.js" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=account-20261207">
+    <script src="/account-nav.js?v=account-20261207" defer></script>
+    <script src="/app.js?v=account-20261207" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -15,6 +16,7 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-link is-current" href="#catalogo">Tênis</a>
         <a class="nav-link" href="/drops.html">Drops</a>
+        <a class="nav-link" data-account-link href="/perfil.html">Entrar</a>
       </nav>
       <button class="cart-trigger" id="open-cart" type="button" aria-label="Abrir sacola">
         Sacola <span class="cart-count" id="cart-count">0</span>
@@ -78,6 +80,7 @@
       <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
       <p>Feito para acompanhar você.</p>
       <a href="/drops.html" class="footer-link">Drops</a>
+      <a href="/perfil.html" class="footer-link">Conta</a>
       <a href="/admin.html" class="footer-link">Painel</a>
       <a href="/docs" class="footer-link">API</a>
     </footer>
@@ -90,6 +93,7 @@
         <h2 id="dialog-product-name"></h2>
         <p class="dialog-description" id="dialog-product-description"></p>
         <p class="dialog-price" id="dialog-product-price"></p>
+        <button class="button button-light save-product" id="save-product" type="button" aria-pressed="false">Salvar produto</button>
         <div class="size-heading">
           <span>Numeração</span>
           <span class="stock-note" id="dialog-stock-note"></span>

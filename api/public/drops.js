@@ -3,8 +3,14 @@ const elements = {
   message: document.querySelector('#drops-message'),
   count: document.querySelector('#drops-count'),
   refresh: document.querySelector('#refresh-drops'),
+  reservationDialog: document.querySelector('#reservation-dialog'),
+  reservationTitle: document.querySelector('#reservation-title'),
+  reservationMessage: document.querySelector('#reservation-message'),
+  reservationSize: document.querySelector('#reservation-size'),
+  submitReservation: document.querySelector('#submit-reservation'),
 };
 
+const state = { user: null, drops: [], reservedDropIds: new Set(), activeDrop: null, submittingReservation: false };
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -12,6 +18,26 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 });
 
 let loading = false;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers },
+  });
+  if (!response.ok) {
+    let message = `Não foi possível concluir a solicitação (${response.status}).`;
+    try {
+      const body = await response.json();
+      if (body.error) message = body.error;
+    } catch {
+      // Use a mensagem HTTP quando a resposta não contém JSON.
+    }
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
+}
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
@@ -95,10 +121,23 @@ function renderDrop(drop, index, now) {
   progress.append(fill);
   capacity.append(label, progress);
   card.append(capacity);
+
+  const alreadyReserved = state.reservedDropIds.has(Number(drop.id));
+  const reserveLabel = alreadyReserved
+    ? 'Você já reservou'
+    : status.label !== 'Reservas abertas'
+      ? status.label
+      : state.user?.role === 'customer' ? 'Reservar' : 'Entrar para reservar';
+  const reserve = createElement('button', 'button button-dark drop-reserve', reserveLabel);
+  reserve.type = 'button';
+  reserve.disabled = alreadyReserved || status.label !== 'Reservas abertas';
+  reserve.addEventListener('click', () => beginReservation(drop));
+  card.append(reserve);
   return card;
 }
 
 function renderDrops(drops) {
+  state.drops = drops;
   elements.grid.replaceChildren();
   elements.count.textContent = `${drops.length} ${drops.length === 1 ? 'drop' : 'drops'}`;
 
@@ -147,7 +186,131 @@ async function loadDrops() {
   }
 }
 
+function goToLogin(dropId, size) {
+  const params = new URLSearchParams({ reservar: String(dropId) });
+  if (size) params.set('tamanho', String(size));
+  const returnTo = `/drops.html?${params}`;
+  window.location.href = `/perfil.html?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
+async function beginReservation(drop) {
+  if (state.user?.role !== 'customer') {
+    goToLogin(drop.id, new URLSearchParams(window.location.search).get('tamanho'));
+    return;
+  }
+
+  state.activeDrop = drop;
+  elements.reservationTitle.textContent = drop.produto?.nome ?? `Produto #${drop.produtoId}`;
+  elements.reservationMessage.textContent = 'Carregando numerações…';
+  elements.reservationMessage.classList.remove('is-error');
+  elements.submitReservation.disabled = true;
+  elements.reservationSize.replaceChildren(createElement('option', '', 'Selecione um tamanho'));
+  elements.reservationSize.firstElementChild.value = '';
+  elements.reservationDialog.showModal();
+
+  try {
+    const stock = await api(`/estoque?produtoId=${encodeURIComponent(drop.produtoId)}`);
+    const configuredSizes = [...new Set(stock
+      .filter((item) => Number(item.produtoId) === Number(drop.produtoId))
+      .map((item) => Number(item.tamanho))
+      .filter((size) => Number.isInteger(size) && size >= 30 && size <= 50))]
+      .sort((a, b) => a - b);
+    const sizes = configuredSizes.length
+      ? configuredSizes
+      : Array.from({ length: 21 }, (_, index) => index + 30);
+
+    for (const size of sizes) {
+      const option = createElement('option', '', `BR ${size}`);
+      option.value = String(size);
+      elements.reservationSize.append(option);
+    }
+    elements.reservationMessage.textContent = configuredSizes.length
+      ? 'Escolha a numeração para confirmar a reserva.'
+      : 'Este produto ainda não tem tamanhos cadastrados; selecione de 30 a 50.';
+    const requestedSize = new URLSearchParams(window.location.search).get('tamanho');
+    if (requestedSize && sizes.includes(Number(requestedSize))) {
+      elements.reservationSize.value = requestedSize;
+    }
+    elements.submitReservation.disabled = sizes.length === 0 || !elements.reservationSize.value;
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin(state.activeDrop.id, elements.reservationSize.value);
+      return;
+    }
+    elements.reservationMessage.textContent = error.message;
+    elements.reservationMessage.classList.add('is-error');
+  }
+}
+
+async function submitReservation() {
+  if (!state.activeDrop || !elements.reservationSize.value || state.submittingReservation) return;
+  state.submittingReservation = true;
+  elements.submitReservation.disabled = true;
+  elements.reservationMessage.textContent = 'Confirmando sua reserva…';
+  elements.reservationMessage.classList.remove('is-error');
+
+  try {
+    await api('/reservas', {
+      method: 'POST',
+      body: JSON.stringify({
+        dropId: state.activeDrop.id,
+        usuarioId: state.user.id,
+        tamanho: Number(elements.reservationSize.value),
+      }),
+    });
+    state.reservedDropIds.add(Number(state.activeDrop.id));
+    elements.reservationDialog.close();
+    window.history.replaceState(null, '', '/drops.html');
+    await loadDrops();
+  } catch (error) {
+    if (error.status === 401) {
+      goToLogin(state.activeDrop.id, elements.reservationSize.value);
+      return;
+    }
+    elements.reservationMessage.textContent = error.message;
+    elements.reservationMessage.classList.add('is-error');
+    elements.submitReservation.disabled = false;
+  } finally {
+    state.submittingReservation = false;
+  }
+}
+
+async function initialize() {
+  try {
+    const user = await (window.accountSessionPromise ?? api('/auth/me'));
+    if (user?.role === 'customer') {
+      state.user = user;
+      const reservations = await api('/reservas');
+      state.reservedDropIds = new Set(reservations
+        .filter((reservation) => reservation.status !== 'cancelada')
+        .map((reservation) => Number(reservation.dropId)));
+    }
+  } catch (error) {
+    if (error.status !== 401) elements.message.textContent = error.message;
+  }
+
+  await loadDrops();
+  const requestedDropId = Number(new URLSearchParams(window.location.search).get('reservar'));
+  if (!Number.isInteger(requestedDropId) || requestedDropId < 1) return;
+  const drop = state.drops.find((item) => Number(item.id) === requestedDropId);
+  if (!drop) {
+    elements.message.textContent = 'O drop selecionado não está mais disponível.';
+    return;
+  }
+  await beginReservation(drop);
+}
+
 elements.refresh.addEventListener('click', loadDrops);
+elements.submitReservation.addEventListener('click', submitReservation);
+elements.reservationSize.addEventListener('change', () => {
+  elements.submitReservation.disabled = !elements.reservationSize.value || state.submittingReservation;
+});
+document.querySelector('#close-reservation').addEventListener('click', () => elements.reservationDialog.close());
+elements.reservationDialog.addEventListener('close', () => {
+  if (new URLSearchParams(window.location.search).has('reservar')) {
+    window.history.replaceState(null, '', '/drops.html');
+  }
+});
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) loadDrops();
 });
@@ -155,4 +318,4 @@ window.setInterval(() => {
   if (!document.hidden) loadDrops();
 }, 30000);
 
-loadDrops();
+initialize();

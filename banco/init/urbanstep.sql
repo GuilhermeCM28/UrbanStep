@@ -3,7 +3,7 @@
 --  Banco de dados: PostgreSQL
 -- =============================================================
 
-DROP TABLE IF EXISTS alertas, trocas, reservas, drops, itens_pedido, pedidos,
+DROP TABLE IF EXISTS alertas, itens_salvos, trocas, reservas, drops, itens_pedido, pedidos,
                      estoque, produtos, categorias, marcas, medidas_usuario, usuarios CASCADE;
 
 
@@ -91,6 +91,14 @@ CREATE TABLE itens_pedido (
     estoque_id      INT           NOT NULL REFERENCES estoque(id),   -- produto + tamanho
     quantidade      INT           NOT NULL CHECK (quantidade > 0),
     preco_unitario  NUMERIC(10,2) NOT NULL CHECK (preco_unitario > 0)
+);
+
+CREATE TABLE itens_salvos (
+    id          SERIAL PRIMARY KEY,
+    usuario_id  INT       NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    produto_id  INT       NOT NULL REFERENCES produtos(id) ON DELETE CASCADE,
+    criado_em   TIMESTAMP NOT NULL DEFAULT NOW(),
+    UNIQUE (usuario_id, produto_id)
 );
 
 

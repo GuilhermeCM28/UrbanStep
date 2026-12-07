@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Acompanhe os próximos drops da UrbanStep.">
     <title>Drops — UrbanStep</title>
-    <link rel="stylesheet" href="/styles.css?v=drops-20261207">
-    <link rel="stylesheet" href="/drops.css?v=drops-20261207">
-    <script src="/drops.js?v=drops-20261207" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=account-20261207">
+    <link rel="stylesheet" href="/drops.css?v=account-20261207">
+    <script src="/account-nav.js?v=account-20261207" defer></script>
+    <script src="/drops.js?v=account-20261207" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -16,8 +17,8 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-link" href="/#catalogo">Tênis</a>
         <a class="nav-link is-current" href="/drops.html" aria-current="page">Drops</a>
+        <a class="nav-link" data-account-link href="/perfil.html">Entrar</a>
       </nav>
-      <a class="drops-panel-link" href="/admin.html">Painel</a>
     </header>
 
     <main class="drops-main">
@@ -47,8 +48,23 @@
       <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
       <p>Feito para acompanhar você.</p>
       <a href="/#catalogo" class="footer-link">Tênis</a>
+      <a href="/perfil.html" class="footer-link">Conta</a>
       <a href="/admin.html" class="footer-link">Painel</a>
       <a href="/docs" class="footer-link">API</a>
     </footer>
+
+    <dialog class="reservation-dialog" id="reservation-dialog" aria-labelledby="reservation-title">
+      <button class="dialog-close" id="close-reservation" type="button" aria-label="Fechar">×</button>
+      <div class="reservation-content">
+        <p class="eyebrow">RESERVA DE DROP</p>
+        <h2 id="reservation-title"></h2>
+        <p id="reservation-message" class="reservation-message" role="status"></p>
+        <label for="reservation-size">Numeração</label>
+        <select id="reservation-size" required>
+          <option value="">Selecione um tamanho</option>
+        </select>
+        <button class="button button-dark" id="submit-reservation" type="button" disabled>Confirmar reserva</button>
+      </div>
+    </dialog>
   </body>
 </html>

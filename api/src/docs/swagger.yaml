@@ -28,6 +28,7 @@ tags:
   - name: Pedidos
   - name: Drops
   - name: Reservas
+  - name: Itens salvos
   - name: Trocas
   - name: Alertas
 
@@ -238,6 +239,51 @@ paths:
                 type: object
                 properties:
                   disponivel: { type: boolean }
+
+  /itens-salvos:
+    get:
+      tags: [Itens salvos]
+      summary: Lista os produtos salvos pela conta atual
+      description: Exclusivo para clientes autenticados.
+      responses:
+        '200':
+          description: Produtos salvos
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ItemSalvo' } }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+    post:
+      tags: [Itens salvos]
+      summary: Salva um produto na conta atual
+      description: A operação é idempotente para cada par cliente/produto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemSalvoEntrada' }
+      responses:
+        '201':
+          description: Produto salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemSalvo' }
+        '200':
+          description: O produto já estava salvo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemSalvo' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /itens-salvos/{produtoId}:
+    delete:
+      tags: [Itens salvos]
+      summary: Remove um produto dos itens salvos
+      parameters:
+        - { name: produtoId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Produto removido }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
 
   /marcas:
     get:
@@ -508,15 +554,16 @@ paths:
     get:
       tags: [Pedidos]
       summary: Lista pedidos (mais recentes primeiro)
+      description: Para clientes, retorna apenas os próprios pedidos e inclui os itens comprados.
       parameters:
         - { name: usuarioId, in: query, schema: { type: integer } }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/StatusPedido' } }
       responses:
         '200':
-          description: Lista (sem os itens)
+          description: Lista com os itens e tamanhos comprados
           content:
             application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Pedido' } }
+              schema: { type: array, items: { $ref: '#/components/schemas/PedidoCompleto' } }
     post:
       tags: [Pedidos]
       summary: Cria pedido
@@ -700,10 +747,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [dropId, usuarioId, tamanho]
+              required: [dropId, tamanho]
               properties:
                 dropId: { type: integer, example: 1 }
-                usuarioId: { type: integer, example: 2 }
+                usuarioId: { type: integer, description: 'Opcional para clientes (inferido da sessão); obrigatório para operações administrativas', example: 2 }
                 tamanho: { $ref: '#/components/schemas/Tamanho' }
       responses:
         '201':
@@ -1097,6 +1144,25 @@ components:
         email: { type: string, format: email }
         telefone: { type: string, nullable: true }
         criadoEm: { type: string, format: date-time }
+    ItemSalvoEntrada:
+      type: object
+      required: [produtoId]
+      properties:
+        produtoId: { type: integer, minimum: 1, example: 6 }
+    ItemSalvo:
+      type: object
+      properties:
+        id: { type: integer }
+        usuarioId: { type: integer }
+        produtoId: { type: integer }
+        criadoEm: { type: string, format: date-time }
+        produto:
+          type: object
+          properties:
+            id: { type: integer }
+            nome: { type: string }
+            preco: { $ref: '#/components/schemas/Dinheiro' }
+            precoPromocional: { $ref: '#/components/schemas/Dinheiro', nullable: true }
 
     MedidaUsuarioEntrada:
       type: object
