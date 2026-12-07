@@ -1,14 +1,25 @@
 const accountLinks = document.querySelectorAll('[data-account-link]');
+const adminProfileLinks = document.querySelectorAll('[data-admin-profile-link]');
 
 function updateAccountLinks(user) {
   const isCustomer = user?.accountType === 'customer' || user?.role === 'customer';
   const isStaff = user?.accountType === 'staff' || user?.role === 'admin';
-  const href = isStaff ? '/admin-profile.html' : '/perfil.html';
 
   for (const link of accountLinks) {
-    link.href = href;
-    link.textContent = isCustomer ? 'Minha conta' : isStaff ? 'Perfil admin' : 'Entrar';
-    const isCurrent = window.location.pathname === href;
+    link.href = '/perfil.html';
+    link.textContent = isCustomer ? 'Minha conta' : 'Entrar';
+    link.hidden = isStaff;
+    const isCurrent = !isStaff && window.location.pathname === '/perfil.html';
+    link.classList.toggle('is-current', isCurrent);
+    if (isCurrent) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+
+  for (const link of adminProfileLinks) {
+    link.href = '/admin-profile.html';
+    link.textContent = 'Perfil admin';
+    link.hidden = !isStaff;
+    const isCurrent = isStaff && window.location.pathname === '/admin-profile.html';
     link.classList.toggle('is-current', isCurrent);
     if (isCurrent) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

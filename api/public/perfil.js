@@ -285,8 +285,12 @@ async function initialize() {
       return;
     }
     window.setAccountNavUser?.(user);
-    if (user.role === 'customer') {
+    if (user.accountType === 'customer' || user.role === 'customer') {
       await loadProfile(user);
+      return;
+    }
+    if (user.accountType === 'staff' || user.role === 'admin') {
+      window.location.replace('/admin-profile.html');
       return;
     }
     elements.authPanel.hidden = true;
