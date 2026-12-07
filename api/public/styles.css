@@ -62,8 +62,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .main-nav { display: flex; align-items: center; justify-self: center; gap: 24px; }
 .nav-link { color: var(--muted); font-size: 13px; }
 .nav-link.is-current { color: var(--ink); }
-.nav-logout { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; }
-.nav-logout:hover { color: var(--ink); }
 .nav-admin {
   display: inline-flex;
   align-items: center;
@@ -77,6 +75,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-decoration: none;
 }
 .nav-admin:hover { background: #41423e; }
+
+.header-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.header-account {
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.header-account:hover { text-decoration: underline; text-underline-offset: 3px; }
+.header-account.is-current { text-decoration: underline; text-underline-offset: 3px; }
+.header-logout { color: var(--muted); font-weight: 500; }
 
 .cart-trigger {
   justify-self: end;
@@ -494,7 +514,9 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 @media (max-width: 620px) {
   .site-header { height: 62px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
   .main-nav { display: flex; gap: 8px; }
-  .nav-link, .nav-logout { font-size: 10px; white-space: nowrap; }
+  .nav-link { font-size: 10px; white-space: nowrap; }
+  .header-actions { gap: 10px; }
+  .header-account { font-size: 11px; white-space: nowrap; }
   .nav-admin { min-height: 26px; padding: 0 7px; font-size: 10px; }
   .wordmark { font-size: 19px; }
   .cart-trigger { gap: 6px; padding-left: 0; font-size: 11px; }
@@ -535,7 +557,8 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 @media (max-width: 380px) {
   .site-header { padding-right: 12px; padding-left: 12px; gap: 6px; }
   .main-nav { gap: 6px; }
-  .nav-link, .nav-logout, .nav-admin { font-size: 9px; }
+  .nav-link, .nav-admin, .header-account { font-size: 9px; }
+  .header-actions { gap: 7px; }
   .wordmark { font-size: 17px; }
   .cart-trigger { font-size: 10px; }
 }
