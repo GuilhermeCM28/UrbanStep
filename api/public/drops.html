@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f2">
+    <meta name="description" content="Acompanhe os próximos drops da UrbanStep.">
+    <title>Drops — UrbanStep</title>
+    <link rel="stylesheet" href="/styles.css?v=drops-20261207">
+    <link rel="stylesheet" href="/drops.css?v=drops-20261207">
+    <script src="/drops.js?v=drops-20261207" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="UrbanStep, início">urban<span>step</span></a>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="/#catalogo">Tênis</a>
+        <a class="nav-link is-current" href="/drops.html" aria-current="page">Drops</a>
+      </nav>
+      <a class="drops-panel-link" href="/admin.html">Painel</a>
+    </header>
+
+    <main class="drops-main">
+      <section class="drops-intro" aria-labelledby="drops-title">
+        <div>
+          <p class="eyebrow">URBANSTEP · LANÇAMENTOS</p>
+          <h1 id="drops-title">Drops</h1>
+          <p class="intro-copy">Acompanhe os próximos lançamentos e o período de reservas.</p>
+        </div>
+        <button class="drops-refresh" id="refresh-drops" type="button">Atualizar lista</button>
+      </section>
+
+      <section class="drops-section" aria-labelledby="drops-list-title">
+        <div class="drops-heading">
+          <div>
+            <p class="eyebrow">AGENDA DE LANÇAMENTOS</p>
+            <h2 id="drops-list-title">Todos os drops</h2>
+          </div>
+          <p class="drops-count" id="drops-count" aria-live="polite"></p>
+        </div>
+        <p class="drops-message" id="drops-message" role="status">Carregando drops…</p>
+        <div class="drops-grid" id="drops-grid"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
+      <p>Feito para acompanhar você.</p>
+      <a href="/#catalogo" class="footer-link">Tênis</a>
+      <a href="/admin.html" class="footer-link">Painel</a>
+      <a href="/docs" class="footer-link">API</a>
+    </footer>
+  </body>
+</html>

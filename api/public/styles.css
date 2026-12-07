@@ -58,7 +58,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .wordmark span { color: var(--accent); }
-.main-nav { justify-self: center; }
+.main-nav { display: flex; justify-self: center; gap: 24px; }
 .nav-link { color: var(--muted); font-size: 13px; }
 .nav-link.is-current { color: var(--ink); }
 

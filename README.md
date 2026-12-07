@@ -9,6 +9,7 @@ Loja de tênis com API REST em Node.js/Express e banco PostgreSQL. O frontend da
 3. Acesse a loja em `http://localhost:3333` e a documentação da API em `http://localhost:3333/docs`.
 
 O catálogo, as marcas, as categorias e o estoque são carregados pela API. A finalização cria um cadastro e registra um pedido; o backend atual não processa pagamentos.
+A página pública `/drops.html` lista automaticamente os drops cadastrados pela administração.
 
 Para habilitar login, configure `ADMIN_EMAIL`, `ADMIN_PASSWORD` e `SESSION_SECRET` no `.env`.
 Use uma chave aleatória com pelo menos 32 caracteres para `SESSION_SECRET`. O painel administrativo
