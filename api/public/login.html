@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f2">
+    <meta name="description" content="Entre ou crie sua conta na UrbanStep.">
+    <title>Entrar — UrbanStep</title>
+    <link rel="stylesheet" href="/styles.css?v=unified-login-1">
+    <link rel="stylesheet" href="/perfil.css?v=unified-login-1">
+    <script type="module" src="/js/pages/login.js?v=unified-login-1"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="UrbanStep, início">urban<span>step</span></a>
+      <nav class="main-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="/#catalogo">Tênis</a>
+        <a class="nav-link" href="/drops.html">Drops</a>
+      </nav>
+      <a class="account-home-link" href="/">Voltar à loja</a>
+    </header>
+
+    <main class="account-main">
+      <section class="account-intro">
+        <p class="eyebrow">URBANSTEP · ACESSO</p>
+        <h1>Entrar</h1>
+        <p class="intro-copy">Um único acesso para clientes e equipe. A loja se ajusta ao seu perfil depois do login.</p>
+      </section>
+
+      <section class="account-auth" id="auth-panel" aria-labelledby="auth-title">
+        <div class="account-section-heading">
+          <div>
+            <p class="eyebrow">SUA CONTA</p>
+            <h2 id="auth-title">Entre na sua conta</h2>
+          </div>
+          <div class="account-mode-switch" role="group" aria-label="Ação da conta">
+            <button type="button" data-auth-mode="login" aria-pressed="true">Entrar</button>
+            <button type="button" data-auth-mode="register" aria-pressed="false">Criar conta</button>
+          </div>
+        </div>
+
+        <p class="account-notice" id="return-notice" hidden></p>
+
+        <form class="account-form" id="login-form">
+          <label for="login-email">E-mail</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required>
+          <label for="login-password">Senha</label>
+          <input id="login-password" name="senha" type="password" autocomplete="current-password" required>
+          <p class="account-message" id="login-message" role="status"></p>
+          <button class="button button-dark" type="submit">Entrar</button>
+        </form>
+
+        <form class="account-form" id="register-form" hidden>
+          <label for="register-name">Nome</label>
+          <input id="register-name" name="nome" autocomplete="name" maxlength="100" required>
+          <label for="register-email">E-mail</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" maxlength="150" required>
+          <label for="register-phone">Telefone <span>(opcional)</span></label>
+          <input id="register-phone" name="telefone" type="tel" autocomplete="tel" maxlength="20">
+          <label for="register-password">Senha</label>
+          <input id="register-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+          <p class="account-message" id="register-message" role="status"></p>
+          <button class="button button-dark" type="submit">Criar conta</button>
+        </form>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
+      <p>Feito para acompanhar você.</p>
+      <a href="/drops.html" class="footer-link">Drops</a>
+    </footer>
+  </body>
+</html>

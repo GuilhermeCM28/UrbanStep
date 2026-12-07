@@ -11,6 +11,7 @@ import alertaRoute from './alertaRoute.js';
 import itemSalvoRoute from './itemSalvoRoute.js';
 import imagemProdutoRoute from './imagemProdutoRoute.js';
 import adminUsuarioRoute from './adminUsuarioRoute.js';
+import adminPerfilRoute from './adminPerfilRoute.js';
 
 export default (app) => {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
@@ -28,4 +29,5 @@ export default (app) => {
   itemSalvoRoute(app);
   imagemProdutoRoute(app);
   adminUsuarioRoute(app);
+  adminPerfilRoute(app);
 };

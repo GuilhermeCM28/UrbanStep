@@ -1,18 +1,8 @@
-import { Op } from 'sequelize';
 import { sequelize } from '../config/database.js';
 import { ErroNegocio, tratarErro } from '../utils/tratarErro.js';
-import { Perfil, Programa, Usuario, UsuarioPrograma } from '../models/index.js';
+import { Perfil, Programa, ProgramaPerfil, Usuario, UsuarioPrograma } from '../models/index.js';
+import { listarCatalogoDeProgramas, PROGRAM_ATTRIBUTES } from '../auth/programCatalogService.js';
 
-const ATRIBUTOS_PROGRAMA = [
-  'id',
-  'codigo',
-  'nomePrograma',
-  'urlPrograma',
-  'metodo',
-  'tipo',
-  'modulo',
-  'descricao',
-];
 const PERMISSOES_SESSAO_OBRIGATORIAS = [
   'backend:GET:/auth/me',
   'backend:GET:/auth/permissions',
@@ -25,26 +15,16 @@ const sessaoAdministrativa = (req) => (
   && req.auth?.profileCode === 'admin'
 );
 
-const perfilClienteComProgramas = async (transaction) => Perfil.findOne({
-  where: { codigo: 'customer', tipoPerfil: 'customer' },
-  attributes: ['id'],
-  include: [{
-    model: Programa,
-    as: 'programas',
-    attributes: ATRIBUTOS_PROGRAMA,
-    through: { attributes: [] },
-  }],
-  ...(transaction ? { transaction } : {}),
-});
-
 const listarUsuarios = async (req, res) => {
   if (!sessaoAdministrativa(req)) {
     return res.status(403).json({ error: 'Somente o administrador principal pode gerenciar permissões de usuários' });
   }
 
   try {
-    const perfilCliente = await perfilClienteComProgramas();
-    if (!perfilCliente) return res.status(503).json({ error: 'O perfil de cliente não está configurado' });
+    const availablePrograms = await listarCatalogoDeProgramas('customer');
+    if (!availablePrograms.length) {
+      return res.status(503).json({ error: 'O catálogo de permissões de cliente não está configurado' });
+    }
 
     const usuarios = await Usuario.findAll({
       attributes: ['id', 'nome', 'email', 'permissoesPersonalizadas'],
@@ -53,19 +33,18 @@ const listarUsuarios = async (req, res) => {
           model: Perfil,
           as: 'perfil',
           attributes: ['codigo', 'nomePerfil', 'tipoPerfil'],
-          where: { tipoPerfil: 'customer' },
           required: true,
           include: [{
             model: Programa,
             as: 'programas',
-            attributes: ATRIBUTOS_PROGRAMA,
+            attributes: PROGRAM_ATTRIBUTES,
             through: { attributes: [] },
           }],
         },
         {
           model: Programa,
           as: 'programas',
-          attributes: ATRIBUTOS_PROGRAMA,
+          attributes: PROGRAM_ATTRIBUTES,
           through: { attributes: [] },
         },
       ],
@@ -73,18 +52,23 @@ const listarUsuarios = async (req, res) => {
     });
 
     return res.json({
-      availablePrograms: perfilCliente.programas,
+      availablePrograms,
       requiredProgramCodes: PERMISSOES_SESSAO_OBRIGATORIAS,
-      users: usuarios.map((usuario) => ({
-        id: usuario.id,
-        nome: usuario.nome,
-        email: usuario.email,
-        profileCode: usuario.perfil.codigo,
-        profileName: usuario.perfil.nomePerfil,
-        programs: usuario.permissoesPersonalizadas
-          ? usuario.programas
-          : usuario.perfil.programas,
-      })),
+      users: usuarios.map((usuario) => {
+        const profileCodes = new Set(usuario.perfil.programas.map((program) => program.codigo));
+        return {
+          id: usuario.id,
+          nome: usuario.nome,
+          email: usuario.email,
+          profileCode: usuario.perfil.codigo,
+          profileName: usuario.perfil.nomePerfil,
+          profileType: usuario.perfil.tipoPerfil,
+          profileProgramCodes: [...profileCodes],
+          programs: usuario.permissoesPersonalizadas
+            ? usuario.programas.filter((program) => profileCodes.has(program.codigo))
+            : usuario.perfil.programas,
+        };
+      }),
     });
   } catch (error) {
     return tratarErro(res, error);
@@ -109,37 +93,44 @@ const atualizarPermissoes = async (req, res) => {
 
   try {
     const result = await sequelize.transaction(async (transaction) => {
-      const perfilCliente = await perfilClienteComProgramas(transaction);
-      if (!perfilCliente) throw new ErroNegocio(503, 'O perfil de cliente não está configurado');
-
-      const availableCodes = new Set(perfilCliente.programas.map((program) => program.codigo));
-      if (PERMISSOES_SESSAO_OBRIGATORIAS.some((codigo) => !availableCodes.has(codigo))) {
-        throw new ErroNegocio(503, 'As permissões necessárias para manter a sessão do cliente não estão configuradas');
-      }
-      if (requestedCodes.some((codigo) => !availableCodes.has(codigo))) {
-        throw new ErroNegocio(400, 'Só é possível atribuir permissões disponíveis para o perfil de cliente');
-      }
-
       const usuario = await Usuario.findByPk(usuarioId, {
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!usuario) throw new ErroNegocio(404, 'Usuário cliente não encontrado');
-
-      const perfilUsuario = await Perfil.findByPk(usuario.perfilId, {
-        attributes: ['tipoPerfil'],
-        transaction,
-      });
-      if (perfilUsuario?.tipoPerfil !== 'customer') {
+      if (!usuario) {
         throw new ErroNegocio(404, 'Usuário cliente não encontrado');
       }
 
-      const programCodes = [...new Set([...requestedCodes, ...PERMISSOES_SESSAO_OBRIGATORIAS])];
-      const programas = await Programa.findAll({
-        where: { codigo: { [Op.in]: programCodes } },
-        attributes: ['id', 'codigo'],
+      const perfil = await Perfil.findByPk(usuario.perfilId, {
+        attributes: ['codigo', 'tipoPerfil'],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+      if (perfil?.tipoPerfil !== 'customer') {
+        throw new ErroNegocio(404, 'Usuário cliente não encontrado');
+      }
+
+      const catalog = await listarCatalogoDeProgramas(perfil.tipoPerfil, transaction);
+      const profileMemberships = await ProgramaPerfil.findAll({
+        where: { perfilId: usuario.perfilId },
+        attributes: ['programaId'],
         transaction,
       });
+      const catalogCodes = new Set(catalog.map((program) => program.codigo));
+      const profileProgramIds = new Set(profileMemberships.map((membership) => membership.programaId));
+      const profileCodes = new Set(
+        catalog.filter((program) => profileProgramIds.has(program.id)).map((program) => program.codigo),
+      );
+      const allowedCodes = new Set([...profileCodes].filter((codigo) => catalogCodes.has(codigo)));
+      if (PERMISSOES_SESSAO_OBRIGATORIAS.some((codigo) => !allowedCodes.has(codigo))) {
+        throw new ErroNegocio(503, 'As permissões necessárias para manter a sessão do cliente não estão configuradas');
+      }
+      if (requestedCodes.some((codigo) => !allowedCodes.has(codigo))) {
+        throw new ErroNegocio(400, 'Só é possível atribuir permissões permitidas pelo perfil do usuário');
+      }
+
+      const programCodes = [...new Set([...requestedCodes, ...PERMISSOES_SESSAO_OBRIGATORIAS])];
+      const programas = catalog.filter((programa) => programCodes.includes(programa.codigo));
       if (programas.length !== programCodes.length) {
         throw new ErroNegocio(503, 'Não foi possível carregar o catálogo de permissões');
       }

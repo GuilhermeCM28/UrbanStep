@@ -6,9 +6,8 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Encontre seu próximo par na UrbanStep.">
     <title>UrbanStep — Tênis para todos os dias</title>
-    <link rel="stylesheet" href="/styles.css?v=admin-create-20261207">
-    <script src="/account-nav.js?v=admin-profile-nav-20261207" defer></script>
-    <script src="/app.js?v=admin-create-20261207" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=unified-login-1">
+    <script type="module" src="/js/pages/store.js?v=unified-login-1"></script>
   </head>
   <body>
     <header class="site-header">
@@ -16,8 +15,9 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-link is-current" href="#catalogo">Tênis</a>
         <a class="nav-link" href="/drops.html">Drops</a>
-        <a class="nav-link" data-account-link href="/perfil.html">Entrar</a>
-        <a class="nav-link" data-admin-profile-link href="/admin-profile.html" hidden>Perfil admin</a>
+        <a class="nav-link" data-account-link href="/login.html">Entrar</a>
+        <a class="nav-admin" data-admin-link href="/admin.html" hidden>Administração</a>
+        <button class="nav-link nav-logout" data-logout type="button" hidden>Sair</button>
       </nav>
       <button class="cart-trigger" id="open-cart" type="button" aria-label="Abrir sacola">
         Sacola <span class="cart-count" id="cart-count">0</span>
@@ -87,7 +87,6 @@
       <p>Feito para acompanhar você.</p>
       <a href="/drops.html" class="footer-link">Drops</a>
       <a href="/perfil.html" class="footer-link">Conta</a>
-      <a href="/admin.html" class="footer-link">Painel</a>
       <a href="/docs" class="footer-link">API</a>
     </footer>
 
@@ -124,27 +123,14 @@
         <p>O pedido será registrado sem cobrança pela API atual.</p>
         <button class="button button-dark" id="start-checkout" type="button">Continuar</button>
       </div>
-      <form class="checkout-form" id="checkout-form" hidden>
+      <div class="checkout-form" id="checkout-panel" hidden>
         <div class="checkout-heading">
-          <h3 id="checkout-title">Seus dados</h3>
-          <p id="checkout-copy">Crie uma conta ou entre para registrar o pedido.</p>
-        </div>
-        <button class="checkout-mode-toggle" id="checkout-mode-toggle" type="button">Já tenho cadastro</button>
-        <div id="registration-fields">
-          <label for="customer-name">Nome</label>
-          <input id="customer-name" name="nome" autocomplete="name" required>
-          <label for="customer-phone">Telefone <span>(opcional)</span></label>
-          <input id="customer-phone" name="telefone" type="tel" autocomplete="tel">
-        </div>
-        <div id="checkout-credentials">
-          <label for="customer-email">E-mail</label>
-          <input id="customer-email" name="email" type="email" autocomplete="email" required>
-          <label for="customer-password">Senha</label>
-          <input id="customer-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+          <h3 id="checkout-title">Confirmar pedido</h3>
+          <p id="checkout-copy"></p>
         </div>
         <p class="form-message" id="checkout-message" role="status"></p>
-        <button class="button button-dark" id="submit-order" type="submit">Criar conta e fazer pedido</button>
-      </form>
+        <button class="button button-dark" id="submit-order" type="button">Confirmar pedido</button>
+      </div>
       <div class="order-confirmation" id="order-confirmation" hidden>
         <span class="confirmation-mark" aria-hidden="true">✓</span>
         <h3>Pedido registrado</h3>

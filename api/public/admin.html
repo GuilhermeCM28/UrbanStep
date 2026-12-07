@@ -4,47 +4,173 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f5f2">
-    <meta name="description" content="Painel administrativo da UrbanStep.">
-    <title>Painel — UrbanStep</title>
-    <link rel="stylesheet" href="/admin.css?v=3fcbff4">
-    <script src="/admin.js?v=3fcbff4" defer></script>
+    <meta name="description" content="Administração da UrbanStep.">
+    <title>Administração — UrbanStep</title>
+    <link rel="stylesheet" href="/admin.css?v=admin-hub-1">
+    <script type="module" src="/js/admin/main.js?v=admin-hub-1"></script>
   </head>
   <body>
     <header class="topbar">
-      <a class="wordmark" href="/">urban<span>step</span></a>
-      <a class="back-link" href="/">Voltar à loja</a>
+      <div class="topbar-brand">
+        <a class="wordmark" href="/" aria-label="UrbanStep, início">urban<span>step</span></a>
+        <span class="topbar-label">Administração</span>
+      </div>
+      <div class="topbar-account">
+        <span class="topbar-user" data-admin-user></span>
+        <a class="back-link" href="/">Voltar à loja</a>
+        <button type="button" class="text-button" data-admin-logout hidden>Sair</button>
+      </div>
     </header>
-    <main>
-      <section class="login-panel" id="login-panel">
-        <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
-        <h1>Acessar painel</h1>
-        <p class="intro-copy">Entre com as credenciais administrativas configuradas no servidor.</p>
-        <form id="login-form">
-          <label for="admin-email">E-mail</label>
-          <input id="admin-email" name="email" type="email" autocomplete="username" required>
-          <label for="admin-password">Senha</label>
-          <input id="admin-password" name="senha" type="password" autocomplete="current-password" required>
-          <p class="form-message" id="login-message" role="status"></p>
-          <button type="submit" class="button button-dark">Entrar</button>
-        </form>
-      </section>
 
-      <section class="workspace" id="workspace" hidden>
-        <div class="workspace-heading">
-          <div>
-            <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
-            <h1>Operações da API</h1>
-            <p class="intro-copy">Preencha os campos dos formulários para gerenciar os recursos, sem editar JSON.</p>
-          </div>
-          <div class="account">
-            <span id="admin-name"></span>
-            <a class="text-button" id="admin-profile-link" href="/admin-profile.html" hidden>Meu perfil</a>
-            <button type="button" class="text-button" id="logout-button">Sair</button>
-          </div>
+    <p class="admin-state" id="admin-loading" role="status">Carregando administração…</p>
+
+    <section class="admin-state admin-denied" id="admin-denied" role="alert" hidden>
+      <p class="eyebrow">ACESSO RESTRITO</p>
+      <h1>Administração indisponível</h1>
+      <p class="intro-copy" id="admin-denied-message"></p>
+      <a class="button button-dark" href="/">Voltar à loja</a>
+    </section>
+
+    <div class="admin-shell" id="admin-shell" hidden>
+      <aside class="admin-sidebar">
+        <p class="eyebrow">ADMINISTRAÇÃO</p>
+        <nav class="admin-nav" aria-label="Seções da administração" id="admin-nav"></nav>
+        <div class="admin-sidebar-shortcuts" id="admin-shortcuts" hidden>
+          <p class="eyebrow">ATALHOS DA LOJA</p>
+          <div class="admin-shortcut-list" id="admin-shortcut-list"></div>
         </div>
-        <p class="workspace-message" id="workspace-message" role="status"></p>
-        <div class="operation-groups" id="operation-groups"></div>
-      </section>
-    </main>
+      </aside>
+
+      <main class="admin-content">
+        <!-- Visão geral -->
+        <section class="admin-section" data-section="inicio" aria-labelledby="overview-title" hidden>
+          <header class="section-header">
+            <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
+            <h1 id="overview-title">Olá, <span data-overview-name></span></h1>
+            <p class="intro-copy">Tudo o que o seu perfil pode administrar está reunido aqui.</p>
+          </header>
+
+          <div class="overview-grid" data-overview-cards></div>
+
+          <section class="card" aria-labelledby="identity-title">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">SESSÃO ATUAL</p>
+                <h2 id="identity-title">Identificação</h2>
+              </div>
+              <span class="badge" data-identity-badge></span>
+            </div>
+            <dl class="identity-grid">
+              <div><dt>Nome</dt><dd data-identity-name></dd></div>
+              <div><dt>E-mail</dt><dd data-identity-email></dd></div>
+              <div><dt>Código do perfil</dt><dd data-identity-profile></dd></div>
+              <div><dt>Permissões ativas</dt><dd data-identity-permissions></dd></div>
+            </dl>
+          </section>
+        </section>
+
+        <!-- Usuários -->
+        <section class="admin-section" data-section="usuarios" aria-labelledby="users-title" hidden>
+          <header class="section-header">
+            <p class="eyebrow">CONTAS CADASTRADAS</p>
+            <h1 id="users-title">Usuários</h1>
+            <p class="intro-copy">Consulte os perfis atribuídos e ajuste permissões individuais de contas de cliente.</p>
+          </header>
+
+          <section class="card">
+            <div class="card-heading">
+              <h2>Usuários e perfis</h2>
+              <span class="badge" data-users-count></span>
+            </div>
+            <p class="note">As permissões individuais não podem ultrapassar as rotas habilitadas no perfil atribuído.</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ação</th></tr></thead>
+                <tbody data-users-table><tr><td colspan="4">Carregando usuários…</td></tr></tbody>
+              </table>
+            </div>
+            <p class="message" data-users-message role="status"></p>
+
+            <div class="selected-item" data-selected-user hidden>
+              <strong data-selected-user-name></strong>
+              <span data-selected-user-email></span>
+              <span data-selected-user-profile></span>
+            </div>
+            <form data-user-permissions-form hidden>
+              <div class="permissions-heading">
+                <h3>Permissões atribuídas</h3>
+                <p>Rotas indisponíveis no perfil não podem ser concedidas. As permissões de sessão são obrigatórias.</p>
+              </div>
+              <div class="permission-groups" data-user-permission-groups></div>
+              <div class="permission-actions">
+                <button type="submit" class="button button-dark" data-user-save>Salvar permissões</button>
+                <p class="message" data-user-permissions-message role="status"></p>
+              </div>
+            </form>
+          </section>
+        </section>
+
+        <!-- Perfis -->
+        <section class="admin-section" data-section="perfis" aria-labelledby="profiles-title" hidden>
+          <header class="section-header">
+            <p class="eyebrow">ACESSO POR PERFIL</p>
+            <h1 id="profiles-title">Perfis</h1>
+            <p class="intro-copy">Defina as permissões máximas disponíveis para cada perfil.</p>
+          </header>
+
+          <section class="card">
+            <div class="card-heading">
+              <h2>Perfis cadastrados</h2>
+              <span class="badge" data-profiles-count></span>
+            </div>
+            <p class="note">Remover uma permissão do perfil revoga o acesso de todos os usuários associados. Novas permissões ficam disponíveis, mas não são atribuídas automaticamente.</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Perfil</th><th>Tipo</th><th>Descrição</th><th>Usuários</th><th>Ação</th></tr></thead>
+                <tbody data-profiles-table><tr><td colspan="5">Carregando perfis…</td></tr></tbody>
+              </table>
+            </div>
+            <p class="message" data-profiles-message role="status"></p>
+          </section>
+
+          <section class="card" data-profile-details hidden>
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">DETALHAMENTO</p>
+                <h2 data-profile-name></h2>
+              </div>
+              <span class="badge" data-profile-type></span>
+            </div>
+            <p class="note" data-profile-description></p>
+            <form data-profile-permissions-form>
+              <div class="permissions-heading">
+                <h3>Permissões do perfil</h3>
+                <p>Permissões essenciais de sessão e administração não podem ser removidas.</p>
+              </div>
+              <div class="permission-groups" data-profile-permission-groups></div>
+              <div class="permission-actions">
+                <button type="submit" class="button button-dark" data-profile-save>Salvar permissões</button>
+                <p class="message" data-profile-permissions-message role="status"></p>
+              </div>
+            </form>
+          </section>
+        </section>
+
+        <!-- Operações da API -->
+        <section class="admin-section" data-section="operacoes" aria-labelledby="operations-title" hidden>
+          <header class="section-header">
+            <p class="eyebrow">CADASTROS E CONSULTAS</p>
+            <h1 id="operations-title">Operações da API</h1>
+            <p class="intro-copy">Gerencie marcas, categorias, produtos, estoque, drops e pedidos pelos formulários abaixo.</p>
+          </header>
+          <label class="search-field">
+            <span>Filtrar operações</span>
+            <input type="search" placeholder="Ex.: produtos, POST, estoque" data-operations-search autocomplete="off">
+          </label>
+          <p class="message" data-operations-message role="status"></p>
+          <div class="operation-groups" data-operation-groups></div>
+        </section>
+      </main>
+    </div>
   </body>
 </html>
