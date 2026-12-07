@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Encontre seu próximo par na UrbanStep.">
     <title>UrbanStep — Tênis para todos os dias</title>
-    <link rel="stylesheet" href="/styles.css?v=account-20261207">
+    <link rel="stylesheet" href="/styles.css?v=checkout-session-20261207">
     <script src="/account-nav.js?v=account-20261207" defer></script>
-    <script src="/app.js?v=saved-product-20261207" defer></script>
+    <script src="/app.js?v=checkout-session-20261207" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -130,10 +130,12 @@
           <label for="customer-phone">Telefone <span>(opcional)</span></label>
           <input id="customer-phone" name="telefone" type="tel" autocomplete="tel">
         </div>
-        <label for="customer-email">E-mail</label>
-        <input id="customer-email" name="email" type="email" autocomplete="email" required>
-        <label for="customer-password">Senha</label>
-        <input id="customer-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+        <div id="checkout-credentials">
+          <label for="customer-email">E-mail</label>
+          <input id="customer-email" name="email" type="email" autocomplete="email" required>
+          <label for="customer-password">Senha</label>
+          <input id="customer-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
+        </div>
         <p class="form-message" id="checkout-message" role="status"></p>
         <button class="button button-dark" id="submit-order" type="submit">Criar conta e fazer pedido</button>
       </form>

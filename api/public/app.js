@@ -27,6 +27,7 @@ const elements = {
   checkoutForm: document.querySelector('#checkout-form'),
   checkoutMessage: document.querySelector('#checkout-message'),
   registrationFields: document.querySelector('#registration-fields'),
+  checkoutCredentials: document.querySelector('#checkout-credentials'),
   checkoutModeToggle: document.querySelector('#checkout-mode-toggle'),
   toast: document.querySelector('#toast'),
 };
@@ -329,19 +330,25 @@ async function createOrder(event) {
   submitButton.disabled = true;
 
   try {
-    const customer = Object.fromEntries(new FormData(elements.checkoutForm));
-    if (state.checkoutMode === 'register') {
-      await api('/usuarios', {
-        method: 'POST',
-        body: JSON.stringify(customer),
-      });
-      setCheckoutMode('login');
-    }
+    let session = state.currentUser;
+    if (!session) {
+      const customer = Object.fromEntries(new FormData(elements.checkoutForm));
+      if (state.checkoutMode === 'register') {
+        await api('/usuarios', {
+          method: 'POST',
+          body: JSON.stringify(customer),
+        });
+        setCheckoutMode('login');
+      }
 
-    const session = await api('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email: customer.email, senha: customer.senha }),
-    });
+      session = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: customer.email, senha: customer.senha }),
+      });
+      state.currentUser = session;
+      window.setAccountNavUser?.(session);
+      setCheckoutMode(state.checkoutMode);
+    }
 
     const order = await api('/pedidos', {
       method: 'POST',
@@ -364,7 +371,12 @@ async function createOrder(event) {
     elements.cartEmpty.hidden = true;
     document.querySelector('#order-confirmation').hidden = false;
   } catch (error) {
-    if (state.checkoutMode === 'register' && error.status === 409) {
+    if (state.currentUser && error.status === 401) {
+      state.currentUser = null;
+      window.setAccountNavUser?.(null);
+      setCheckoutMode('login');
+      elements.checkoutMessage.textContent = 'Sua sessão expirou. Entre novamente para concluir o pedido.';
+    } else if (!state.currentUser && state.checkoutMode === 'register' && error.status === 409) {
       setCheckoutMode('login');
       elements.checkoutMessage.textContent = 'Este e-mail já possui cadastro. Entre para continuar.';
     } else {
@@ -378,16 +390,28 @@ async function createOrder(event) {
 function setCheckoutMode(mode) {
   state.checkoutMode = mode;
   const registering = mode === 'register';
-  elements.registrationFields.hidden = !registering;
+  const loggedIn = state.currentUser?.role === 'customer';
+  elements.registrationFields.hidden = !registering || loggedIn;
   for (const input of elements.registrationFields.querySelectorAll('input')) {
-    input.disabled = !registering;
+    input.disabled = !registering || loggedIn;
   }
-  document.querySelector('#checkout-title').textContent = registering ? 'Seus dados' : 'Entre na sua conta';
-  document.querySelector('#checkout-copy').textContent = registering
-    ? 'Crie uma conta ou entre para registrar o pedido.'
-    : 'Acesse sua conta para concluir o pedido.';
+  elements.checkoutCredentials.hidden = loggedIn;
+  for (const input of elements.checkoutCredentials.querySelectorAll('input')) {
+    input.disabled = loggedIn;
+  }
+  elements.checkoutModeToggle.hidden = loggedIn;
+  document.querySelector('#checkout-title').textContent = loggedIn
+    ? 'Confirmar pedido'
+    : registering ? 'Seus dados' : 'Entre na sua conta';
+  document.querySelector('#checkout-copy').textContent = loggedIn
+    ? `Pedido em nome de ${state.currentUser.nome} (${state.currentUser.email}).`
+    : registering
+      ? 'Crie uma conta ou entre para registrar o pedido.'
+      : 'Acesse sua conta para concluir o pedido.';
   document.querySelector('#customer-password').autocomplete = registering ? 'new-password' : 'current-password';
-  document.querySelector('#submit-order').textContent = registering ? 'Criar conta e fazer pedido' : 'Entrar e fazer pedido';
+  document.querySelector('#submit-order').textContent = loggedIn
+    ? 'Confirmar pedido'
+    : registering ? 'Criar conta e fazer pedido' : 'Entrar e fazer pedido';
   elements.checkoutModeToggle.textContent = registering ? 'Já tenho cadastro' : 'Criar uma conta';
 }
 
@@ -429,7 +453,8 @@ function bindEvents() {
   document.querySelector('#start-checkout').addEventListener('click', () => {
     elements.cartSummary.hidden = true;
     elements.checkoutForm.hidden = false;
-    document.querySelector('#customer-name').focus();
+    setCheckoutMode(state.checkoutMode);
+    document.querySelector(state.currentUser ? '#submit-order' : '#customer-name').focus();
   });
   elements.checkoutForm.addEventListener('submit', createOrder);
   elements.checkoutModeToggle.addEventListener('click', () => {
