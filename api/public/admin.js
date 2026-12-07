@@ -71,21 +71,215 @@ function resolveReference(value, spec, depth = 0) {
   return resolved;
 }
 
-function exampleValue(rawSchema, spec, depth = 0) {
-  const schema = resolveReference(rawSchema, spec);
-  if (schema.example !== undefined) return schema.example;
-  if (schema.default !== undefined) return schema.default;
-  if (schema.enum?.length) return schema.enum[0];
-  if (schema.nullable) return null;
-  if (depth > 8) return null;
-  if (schema.type === 'array') return [exampleValue(schema.items, spec, depth + 1)];
-  if (schema.type === 'object' || schema.properties) {
-    return Object.fromEntries(Object.entries(schema.properties ?? {})
-      .map(([key, property]) => [key, exampleValue(property, spec, depth + 1)]));
+const OMIT_VALUE = Symbol('omit-value');
+const FIELD_LABELS = {
+  id: 'ID',
+  produtoId: 'ID do produto',
+  marcaId: 'ID da marca',
+  categoriaId: 'ID da categoria',
+  usuarioId: 'ID do usuário',
+  dropId: 'ID do drop',
+  pedidoId: 'ID do pedido',
+  itemPedidoId: 'ID do item do pedido',
+  estoqueId: 'ID do estoque',
+  inicioReservas: 'Início das reservas',
+  dataLancamento: 'Data de lançamento',
+  quantidadeTotal: 'Quantidade total',
+  precoPromocional: 'Preço promocional',
+  novoTamanho: 'Novo tamanho',
+  valorFrete: 'Valor do frete',
+  comprimentoPeCm: 'Comprimento do pé (cm)',
+  larguraPe: 'Largura do pé',
+};
+let controlId = 0;
+
+function fieldLabel(name) {
+  return FIELD_LABELS[name]
+    ?? name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
+}
+
+function createScalarInput(schema, name) {
+  let input;
+  if (schema.enum) {
+    input = document.createElement('select');
+    input.append(new Option('Selecione…', ''));
+    for (const value of schema.enum) input.append(new Option(String(value), String(value)));
+  } else if (schema.type === 'boolean') {
+    input = document.createElement('select');
+    input.append(new Option('Selecione…', ''), new Option('Sim', 'true'), new Option('Não', 'false'));
+  } else {
+    input = document.createElement('input');
+    if (schema.format === 'date-time') input.type = 'datetime-local';
+    else if (schema.format === 'date') input.type = 'date';
+    else if (schema.format === 'email') input.type = 'email';
+    else if (schema.format === 'password') input.type = 'password';
+    else if (schema.type === 'integer' || schema.type === 'number') input.type = 'number';
+    else if (name === 'descricao' || name === 'motivo') input = document.createElement('textarea');
+
+    if (input.type === 'number') {
+      input.step = schema.type === 'integer' ? '1' : 'any';
+      if (schema.minimum !== undefined) input.min = String(schema.minimum);
+      if (schema.maximum !== undefined) input.max = String(schema.maximum);
+    }
+    if (schema.maxLength !== undefined) input.maxLength = schema.maxLength;
+    if (schema.minLength !== undefined) input.minLength = schema.minLength;
+    if (schema.example !== undefined) {
+      input.placeholder = input.type === 'datetime-local'
+        ? 'AAAA-MM-DD HH:mm'
+        : `Ex.: ${schema.example}`;
+    }
   }
-  if (schema.type === 'integer' || schema.type === 'number') return schema.minimum ?? 1;
-  if (schema.type === 'boolean') return false;
-  return '';
+
+  input.classList.add('schema-input');
+  input.dataset.schemaType = schema.type ?? 'string';
+  input.dataset.schemaFormat = schema.format ?? '';
+  input.id = `schema-control-${++controlId}`;
+  if (schema.default !== undefined) input.value = String(schema.default);
+  return input;
+}
+
+function createSchemaField(name, rawSchema, required, spec) {
+  const schema = resolveReference(rawSchema, spec);
+  const field = document.createElement('div');
+  field.className = 'schema-field';
+  field.dataset.property = name;
+  field.dataset.required = String(required);
+  field.dataset.label = fieldLabel(name);
+
+  const label = document.createElement('label');
+  label.htmlFor = `schema-control-${controlId + 1}`;
+  label.textContent = `${fieldLabel(name)}${required ? ' *' : ''}`;
+  field.append(label);
+
+  const value = createSchemaValue(schema, spec, required, name);
+  value.classList.add('schema-value');
+  field.append(value);
+  if (schema.description) {
+    const description = document.createElement('small');
+    description.className = 'schema-description';
+    description.textContent = schema.description;
+    field.append(description);
+  }
+  return field;
+}
+
+function createSchemaValue(rawSchema, spec, required = false, name = '') {
+  const schema = resolveReference(rawSchema, spec);
+  if (schema.type === 'object' || schema.properties) {
+    const object = document.createElement('div');
+    object.className = 'schema-value schema-object';
+    object.dataset.schemaKind = 'object';
+    const requiredProperties = new Set(schema.required ?? []);
+    for (const [name, property] of Object.entries(schema.properties ?? {})) {
+      object.append(createSchemaField(name, property, requiredProperties.has(name), spec));
+    }
+    return object;
+  }
+
+  if (schema.type === 'array') {
+    const array = document.createElement('div');
+    array.className = 'schema-value schema-array';
+    array.dataset.schemaKind = 'array';
+    const minimumItems = Math.max(Number(schema.minItems) || 0, required ? 1 : 0);
+    array.dataset.minimumItems = String(minimumItems);
+    const items = document.createElement('div');
+    items.className = 'array-items';
+    const addButton = document.createElement('button');
+    addButton.className = 'text-button array-add';
+    addButton.type = 'button';
+    addButton.textContent = 'Adicionar item';
+
+    const updateRemoveButtons = () => {
+      for (const row of items.children) {
+        row.querySelector('.array-remove').disabled = items.children.length <= minimumItems;
+      }
+    };
+    const addItem = () => {
+      const row = document.createElement('div');
+      row.className = 'array-item';
+      row.append(createSchemaValue(schema.items ?? {}, spec, false, name));
+      const removeButton = document.createElement('button');
+      removeButton.className = 'array-remove';
+      removeButton.type = 'button';
+      removeButton.textContent = 'Remover';
+      removeButton.addEventListener('click', () => {
+        row.remove();
+        updateRemoveButtons();
+      });
+      row.append(removeButton);
+      items.append(row);
+      updateRemoveButtons();
+    };
+
+    for (let index = 0; index < minimumItems; index += 1) addItem();
+    addButton.addEventListener('click', addItem);
+    array.append(items, addButton);
+    return array;
+  }
+
+  const scalar = document.createElement('div');
+  scalar.className = 'schema-value schema-scalar';
+  scalar.dataset.schemaKind = 'scalar';
+  const input = createScalarInput(schema, name);
+  scalar.append(input);
+  if (schema.nullable) {
+    const nullLabel = document.createElement('label');
+    nullLabel.className = 'schema-null';
+    const nullInput = document.createElement('input');
+    nullInput.type = 'checkbox';
+    nullInput.className = 'null-input';
+    nullInput.addEventListener('change', () => {
+      input.disabled = nullInput.checked;
+    });
+    nullLabel.append(nullInput, document.createTextNode('Enviar valor nulo'));
+    scalar.append(nullLabel);
+  }
+  return scalar;
+}
+
+function readSchemaValue(editor) {
+  if (editor.dataset.schemaKind === 'object') {
+    const result = {};
+    for (const field of editor.children) {
+      if (!field.classList.contains('schema-field')) continue;
+      const value = readSchemaValue(field.querySelector('.schema-value'));
+      if (value === OMIT_VALUE) {
+        if (field.dataset.required === 'true') {
+          throw new Error(`Preencha o campo obrigatório "${field.dataset.label}".`);
+        }
+      } else {
+        result[field.dataset.property] = value;
+      }
+    }
+    return result;
+  }
+
+  if (editor.dataset.schemaKind === 'array') {
+    const rows = editor.querySelector('.array-items').children;
+    const values = Array.from(rows, (row) => readSchemaValue(row.querySelector('.schema-value')))
+      .filter((value) => value !== OMIT_VALUE);
+    const minimumItems = Number(editor.dataset.minimumItems);
+    if (values.length < minimumItems) {
+      throw new Error(`Adicione pelo menos ${minimumItems} item(ns) nesta lista.`);
+    }
+    return values.length ? values : OMIT_VALUE;
+  }
+
+  const input = editor.querySelector('.schema-input');
+  if (editor.querySelector('.null-input')?.checked) return null;
+  if (!input.value.trim()) return OMIT_VALUE;
+  if (!input.validity.valid) {
+    const label = editor.closest('.schema-field')?.dataset.label ?? 'campo';
+    throw new Error(`Confira o valor informado em "${label}".`);
+  }
+  if (input.dataset.schemaType === 'boolean') return input.value === 'true';
+  if (input.dataset.schemaType === 'integer' || input.dataset.schemaType === 'number') {
+    const number = Number(input.value);
+    if (!Number.isFinite(number)) throw new Error('Informe um número válido.');
+    return number;
+  }
+  if (input.dataset.schemaFormat === 'date-time') return input.value.replace('T', ' ');
+  return input.value;
 }
 
 function pathParameters(path, pathItem, operation, spec) {
@@ -141,6 +335,7 @@ function bodySchema(operation, spec) {
 function createOperationCard(path, method, operation, pathItem, spec) {
   const card = document.createElement('details');
   card.className = 'operation';
+  card.open = path === '/drops' && method === 'post';
   const summary = document.createElement('summary');
   summary.className = 'operation-summary';
   const methodBadge = document.createElement('span');
@@ -173,11 +368,8 @@ function createOperationCard(path, method, operation, pathItem, spec) {
   if (schema) {
     const label = document.createElement('p');
     label.className = 'body-label';
-    label.textContent = 'Corpo JSON';
-    bodyEditor = document.createElement('textarea');
-    bodyEditor.className = 'body-editor';
-    bodyEditor.spellcheck = false;
-    bodyEditor.value = JSON.stringify(exampleValue(schema, spec), null, 2);
+    label.textContent = 'Preencha os campos';
+    bodyEditor = createSchemaValue(schema, spec, true);
     body.append(label, bodyEditor);
   }
 
@@ -212,11 +404,7 @@ function createOperationCard(path, method, operation, pathItem, spec) {
       if (queryString) url += `?${queryString}`;
       const options = { method: method.toUpperCase() };
       if (bodyEditor) {
-        try {
-          options.body = JSON.stringify(JSON.parse(bodyEditor.value));
-        } catch {
-          throw new Error('O corpo precisa ser um JSON válido.');
-        }
+        options.body = JSON.stringify(readSchemaValue(bodyEditor));
       }
       const result = await request(url, options);
       response.textContent = result === null ? '204 No Content' : JSON.stringify(result, null, 2);
@@ -248,6 +436,7 @@ async function loadOperations() {
     for (const [tag, operations] of grouped) {
       const group = document.createElement('details');
       group.className = 'tag-group';
+      group.open = tag === 'Drops';
       const summary = document.createElement('summary');
       summary.className = 'tag-summary';
       summary.textContent = `${tag} · ${operations.length}`;

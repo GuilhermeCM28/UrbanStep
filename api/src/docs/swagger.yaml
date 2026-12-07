@@ -1224,8 +1224,8 @@ components:
       type: object
       properties:
         produtoId: { type: integer, example: 6 }
-        inicioReservas: { type: string, example: '2026-11-01 10:00', description: Horário de Brasília }
-        dataLancamento: { type: string, example: '2026-11-15 10:00', description: Deve ser depois de inicioReservas }
+        inicioReservas: { type: string, format: date-time, example: '2027-01-15T10:00:00-03:00', description: Horário de Brasília }
+        dataLancamento: { type: string, format: date-time, example: '2027-01-22T10:00:00-03:00', description: Deve ser depois de inicioReservas, horário de Brasília }
         quantidadeTotal: { type: integer, minimum: 1, example: 50 }
     Drop:
       type: object
