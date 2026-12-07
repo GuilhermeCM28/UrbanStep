@@ -15,6 +15,7 @@ import Perfil from './perfilModel.js';
 import Programa from './programaModel.js';
 import ProgramaPerfil from './programaPerfilModel.js';
 import UsuarioPrograma from './usuarioProgramaModel.js';
+import ProgramaPerfilCatalogo from './programaPerfilCatalogoModel.js';
 
 Usuario.belongsTo(Perfil, { foreignKey: 'perfilId', as: 'perfil' });
 Perfil.hasMany(Usuario, { foreignKey: 'perfilId', as: 'usuarios' });
@@ -76,5 +77,5 @@ export {
   Usuario, MedidaUsuario, Marca, Categoria, Produto, Estoque,
   Pedido, ItemPedido, Drop, Reserva, Troca, Alerta, ItemSalvo,
   Perfil, Programa, ProgramaPerfil,
-  UsuarioPrograma,
+  UsuarioPrograma, ProgramaPerfilCatalogo,
 };

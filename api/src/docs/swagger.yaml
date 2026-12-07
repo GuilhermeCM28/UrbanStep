@@ -20,6 +20,7 @@ tags:
   - name: Autenticação
   - name: Saúde
   - name: Usuários
+  - name: Perfis
   - name: Medidas
   - name: Marcas
   - name: Categorias
@@ -107,7 +108,7 @@ paths:
   /admin/users:
     get:
       tags: [Usuários]
-      summary: Lista usuários clientes e permissões individuais
+      summary: Lista usuários, perfis atribuídos e permissões individuais
       responses:
         '200':
           description: Usuários e catálogo de permissões disponíveis para clientes
@@ -153,6 +154,74 @@ paths:
                 type: object
                 properties:
                   userId: { type: integer }
+                  programCodes:
+                    type: array
+                    items: { type: string }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '403': { description: Acesso exclusivo ao administrador principal }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+
+  /admin/profiles:
+    get:
+      tags: [Perfis]
+      summary: Lista perfis cadastrados e quantidade de usuários
+      responses:
+        '200':
+          description: Perfis disponíveis para atribuição
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profiles:
+                    type: array
+                    items: { $ref: '#/components/schemas/PerfilResumo' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '403': { description: Acesso exclusivo ao administrador principal }
+  /admin/profiles/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Perfis]
+      summary: Consulta permissões e catálogo de um perfil
+      responses:
+        '200':
+          description: Permissões atribuídas e disponíveis para o tipo do perfil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PerfilDetalhe' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '403': { description: Acesso exclusivo ao administrador principal }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
+  /admin/profiles/{code}/permissions:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Perfis]
+      summary: Substitui permissões atribuídas a um perfil
+      description: Permissões obrigatórias de sessão e administração são preservadas automaticamente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [programCodes]
+              properties:
+                programCodes:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        '200':
+          description: Permissões do perfil atualizadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profileCode: { type: string }
                   programCodes:
                     type: array
                     items: { type: string }
@@ -1249,9 +1318,34 @@ components:
         email: { type: string, format: email }
         profileCode: { type: string }
         profileName: { type: string }
+        profileType: { type: string, enum: [customer, staff] }
+        profileProgramCodes:
+          type: array
+          items: { type: string }
         programs:
           type: array
           items: { $ref: '#/components/schemas/ProgramaPermissao' }
+    PerfilResumo:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [customer, staff] }
+        description: { type: string, nullable: true }
+        userCount: { type: integer, minimum: 0 }
+    PerfilDetalhe:
+      type: object
+      properties:
+        profile: { $ref: '#/components/schemas/PerfilResumo' }
+        availablePrograms:
+          type: array
+          items: { $ref: '#/components/schemas/ProgramaPermissao' }
+        programs:
+          type: array
+          items: { $ref: '#/components/schemas/ProgramaPermissao' }
+        requiredProgramCodes:
+          type: array
+          items: { type: string }
 
     StatusPedido:
       type: string

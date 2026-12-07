@@ -16,12 +16,21 @@ export const listarProgramasDoPerfil = async (profileCode, userId = null) => {
         {
           association: 'perfil',
           attributes: ['codigo'],
+          include: [{
+            model: Programa,
+            as: 'programas',
+            attributes: PROGRAM_ATTRIBUTES,
+            through: { attributes: [] },
+          }],
         },
       ],
     });
-    if (!usuario) return [];
-    if (usuario.permissoesPersonalizadas) return usuario.programas ?? [];
-    profileCode = usuario.perfil?.codigo;
+    if (!usuario?.perfil) return [];
+    const profilePrograms = usuario.perfil.programas ?? [];
+    if (!usuario.permissoesPersonalizadas) return profilePrograms;
+
+    const profileCodes = new Set(profilePrograms.map((program) => program.codigo));
+    return (usuario.programas ?? []).filter((program) => profileCodes.has(program.codigo));
   }
 
   const perfil = await Perfil.findOne({
