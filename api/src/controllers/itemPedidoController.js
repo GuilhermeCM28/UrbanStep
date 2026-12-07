@@ -1,8 +1,15 @@
-import { Estoque, ItemPedido, Produto } from '../models/index.js';
+import { Estoque, ItemPedido, Pedido, Produto } from '../models/index.js';
 import { tratarErro } from '../utils/tratarErro.js';
 
 const listarPorPedido = async (req, res) => {
   try {
+    if (req.auth?.role === 'customer') {
+      const pedido = await Pedido.findByPk(req.params.pedidoId);
+      if (!pedido || Number(pedido.usuarioId) !== req.auth.id) {
+        return res.status(404).json({ error: 'Pedido não encontrado' });
+      }
+    }
+
     const itens = await ItemPedido.findAll({
       where: { pedidoId: req.params.pedidoId },
       include: [{
@@ -23,6 +30,12 @@ const buscarPorId = async (req, res) => {
   try {
     const item = await ItemPedido.findByPk(req.params.id);
     if (!item) return res.status(404).json({ error: 'Item de pedido não encontrado' });
+    if (req.auth?.role === 'customer') {
+      const pedido = await Pedido.findByPk(item.pedidoId);
+      if (!pedido || Number(pedido.usuarioId) !== req.auth.id) {
+        return res.status(404).json({ error: 'Item de pedido não encontrado' });
+      }
+    }
     return res.json(item);
   } catch (error) {
     return tratarErro(res, error);

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f2">
+    <meta name="description" content="Painel administrativo da UrbanStep.">
+    <title>Painel — UrbanStep</title>
+    <link rel="stylesheet" href="/admin.css">
+    <script src="/admin.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="/">urban<span>step</span></a>
+      <a class="back-link" href="/">Voltar à loja</a>
+    </header>
+    <main>
+      <section class="login-panel" id="login-panel">
+        <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
+        <h1>Acessar painel</h1>
+        <p class="intro-copy">Entre com as credenciais administrativas configuradas no servidor.</p>
+        <form id="login-form">
+          <label for="admin-email">E-mail</label>
+          <input id="admin-email" name="email" type="email" autocomplete="username" required>
+          <label for="admin-password">Senha</label>
+          <input id="admin-password" name="senha" type="password" autocomplete="current-password" required>
+          <p class="form-message" id="login-message" role="status"></p>
+          <button type="submit" class="button button-dark">Entrar</button>
+        </form>
+      </section>
+
+      <section class="workspace" id="workspace" hidden>
+        <div class="workspace-heading">
+          <div>
+            <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
+            <h1>Operações da API</h1>
+            <p class="intro-copy">Gerencie os recursos disponíveis na especificação Swagger.</p>
+          </div>
+          <div class="account">
+            <span id="admin-name"></span>
+            <button type="button" class="text-button" id="logout-button">Sair</button>
+          </div>
+        </div>
+        <p class="workspace-message" id="workspace-message" role="status"></p>
+        <div class="operation-groups" id="operation-groups"></div>
+      </section>
+    </main>
+  </body>
+</html>

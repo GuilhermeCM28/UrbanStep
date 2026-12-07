@@ -287,7 +287,8 @@ select { cursor: pointer; }
   display: flex;
   min-height: 88px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 28px;
   padding: 0 7.2%;
   border-top: 1px solid var(--line);
 }
@@ -411,6 +412,7 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 .checkout-form label { margin-top: 4px; font-size: 11px; font-weight: 600; }
 .checkout-form label span { color: var(--muted); font-weight: 400; }
 .checkout-form input { height: 38px; }
+.checkout-mode-toggle { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
 .form-message { margin: 2px 0; color: #a53d2a; font-size: 11px; line-height: 1.5; }
 .form-message:empty { display: none; }
 .order-confirmation { margin: auto 0; text-align: center; }

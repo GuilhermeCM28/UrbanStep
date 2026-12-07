@@ -14,6 +14,10 @@ const crud = criarCrudController(Usuario, {
 const criar = async (req, res) => {
   const ausentes = faltando(req.body, ['nome', 'email', 'senha']);
   if (ausentes.length) return res.status(400).json({ error: `Campos obrigatórios: ${ausentes.join(', ')}` });
+  if (typeof req.body.email === 'string'
+    && req.body.email.trim().toLowerCase() === process.env.ADMIN_EMAIL?.trim().toLowerCase()) {
+    return res.status(409).json({ error: 'E-mail reservado para a conta administrativa' });
+  }
 
   try {
     const senhaHash = await bcrypt.hash(req.body.senha, 10);

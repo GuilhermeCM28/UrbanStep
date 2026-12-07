@@ -1,7 +1,7 @@
 import { Op } from 'sequelize';
 import { sequelize } from '../config/database.js';
 import { ItemPedido, Pedido, Troca, Usuario } from '../models/index.js';
-import { criarCrudController } from '../utils/crudController.js';
+import { criarCrudController, pegarCampos } from '../utils/crudController.js';
 import { ErroNegocio, tratarErro } from '../utils/tratarErro.js';
 
 const STATUS = ['solicitada', 'aprovada', 'recusada', 'concluida'];
@@ -11,6 +11,82 @@ const crud = criarCrudController(Troca, {
   filtros: ['itemPedidoId', 'status'],
   naoEncontrado: 'Troca não encontrada',
 });
+
+const trocaDoUsuario = async (id, usuarioId) => {
+  const troca = await Troca.findByPk(id);
+  if (!troca) return null;
+
+  const item = await ItemPedido.findByPk(troca.itemPedidoId);
+  if (!item) return null;
+  const pedido = await Pedido.findByPk(item.pedidoId);
+  return Number(pedido?.usuarioId) === usuarioId ? troca : null;
+};
+
+const listar = async (req, res) => {
+  try {
+    const where = pegarCampos(req.query, ['itemPedidoId', 'status']);
+    const options = { where, order: [['id', 'ASC']] };
+    if (req.auth?.role === 'customer') {
+      options.include = [{
+        model: ItemPedido,
+        as: 'item',
+        required: true,
+        attributes: [],
+        include: [{
+          model: Pedido,
+          as: 'pedido',
+          required: true,
+          attributes: [],
+          where: { usuarioId: req.auth.id },
+        }],
+      }];
+    }
+
+    return res.json(await Troca.findAll(options));
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
+
+const buscarPorId = async (req, res) => {
+  try {
+    const troca = req.auth?.role === 'customer'
+      ? await trocaDoUsuario(req.params.id, req.auth.id)
+      : await Troca.findByPk(req.params.id);
+    if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
+    return res.json(troca);
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
+
+const atualizar = async (req, res) => {
+  try {
+    const troca = req.auth?.role === 'customer'
+      ? await trocaDoUsuario(req.params.id, req.auth.id)
+      : await Troca.findByPk(req.params.id);
+    if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
+
+    await troca.update(pegarCampos(req.body, ['motivo', 'novoTamanho']));
+    return res.json(troca);
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
+
+const remover = async (req, res) => {
+  try {
+    const troca = req.auth?.role === 'customer'
+      ? await trocaDoUsuario(req.params.id, req.auth.id)
+      : await Troca.findByPk(req.params.id);
+    if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
+
+    await troca.destroy();
+    return res.status(204).send();
+  } catch (error) {
+    return tratarErro(res, error);
+  }
+};
 
 const contarTrocasDoUsuario = (usuarioId, transaction) => Troca.count({
   where: { status: { [Op.ne]: 'recusada' } },
@@ -26,7 +102,8 @@ const contarTrocasDoUsuario = (usuarioId, transaction) => Troca.count({
 
 const trocaGratisDisponivel = async (req, res) => {
   try {
-    const trocas = await contarTrocasDoUsuario(req.params.usuarioId);
+    const usuarioId = req.auth?.role === 'customer' ? req.auth.id : req.params.usuarioId;
+    const trocas = await contarTrocasDoUsuario(usuarioId);
     return res.json({ disponivel: trocas === 0 });
   } catch (error) {
     return tratarErro(res, error);
@@ -45,6 +122,9 @@ const criar = async (req, res) => {
       });
       if (!item) throw new ErroNegocio(404, 'Item de pedido não encontrado');
       if (item.pedido.status !== 'entregue') throw new ErroNegocio(409, 'Só é possível trocar itens de pedidos entregues');
+      if (req.auth?.role === 'customer' && Number(item.pedido.usuarioId) !== req.auth.id) {
+        throw new ErroNegocio(404, 'Item de pedido não encontrado');
+      }
 
       const { usuarioId } = item.pedido;
       await Usuario.findByPk(usuarioId, { transaction, lock: transaction.LOCK.UPDATE });
@@ -83,4 +163,4 @@ const atualizarStatus = async (req, res) => {
   }
 };
 
-export default { ...crud, criar, atualizarStatus, trocaGratisDisponivel };
+export default { ...crud, listar, buscarPorId, criar, atualizar, remover, atualizarStatus, trocaGratisDisponivel };

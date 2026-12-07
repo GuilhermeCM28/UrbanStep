@@ -5,7 +5,7 @@ const state = {
   cart: [],
   selectedProduct: null,
   selectedSize: null,
-  checkoutUserId: null,
+  checkoutMode: 'register',
   toastTimer: null,
 };
 
@@ -24,6 +24,8 @@ const elements = {
   cartSummary: document.querySelector('#cart-summary'),
   checkoutForm: document.querySelector('#checkout-form'),
   checkoutMessage: document.querySelector('#checkout-message'),
+  registrationFields: document.querySelector('#registration-fields'),
+  checkoutModeToggle: document.querySelector('#checkout-mode-toggle'),
   toast: document.querySelector('#toast'),
 };
 
@@ -43,7 +45,9 @@ async function api(path, options = {}) {
     } catch {
       // Mantém a mensagem HTTP quando a resposta não contém JSON.
     }
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   return response.status === 204 ? null : response.json();
@@ -278,19 +282,24 @@ async function createOrder(event) {
   submitButton.disabled = true;
 
   try {
-    if (!state.checkoutUserId) {
-      const customer = Object.fromEntries(new FormData(elements.checkoutForm));
-      const createdUser = await api('/usuarios', {
+    const customer = Object.fromEntries(new FormData(elements.checkoutForm));
+    if (state.checkoutMode === 'register') {
+      await api('/usuarios', {
         method: 'POST',
         body: JSON.stringify(customer),
       });
-      state.checkoutUserId = createdUser.id;
+      setCheckoutMode('login');
     }
+
+    const session = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: customer.email, senha: customer.senha }),
+    });
 
     const order = await api('/pedidos', {
       method: 'POST',
       body: JSON.stringify({
-        usuarioId: state.checkoutUserId,
+        usuarioId: session.id,
         itens: state.cart.map((line) => ({ estoqueId: line.stock.id, quantidade: line.quantity })),
       }),
     });
@@ -300,7 +309,6 @@ async function createOrder(event) {
       line.stock.quantidade = Math.max(0, Number(line.stock.quantidade) - line.quantity);
     }
     state.cart = [];
-    state.checkoutUserId = null;
     elements.checkoutForm.reset();
     renderProducts();
     updateCart();
@@ -309,12 +317,31 @@ async function createOrder(event) {
     elements.cartEmpty.hidden = true;
     document.querySelector('#order-confirmation').hidden = false;
   } catch (error) {
-    elements.checkoutMessage.textContent = state.checkoutUserId
-      ? `Seu cadastro foi criado, mas o pedido não foi concluído: ${error.message} Tente novamente para continuar com o mesmo cadastro.`
-      : error.message;
+    if (state.checkoutMode === 'register' && error.status === 409) {
+      setCheckoutMode('login');
+      elements.checkoutMessage.textContent = 'Este e-mail já possui cadastro. Entre para continuar.';
+    } else {
+      elements.checkoutMessage.textContent = error.message;
+    }
   } finally {
     submitButton.disabled = false;
   }
+}
+
+function setCheckoutMode(mode) {
+  state.checkoutMode = mode;
+  const registering = mode === 'register';
+  elements.registrationFields.hidden = !registering;
+  for (const input of elements.registrationFields.querySelectorAll('input')) {
+    input.disabled = !registering;
+  }
+  document.querySelector('#checkout-title').textContent = registering ? 'Seus dados' : 'Entre na sua conta';
+  document.querySelector('#checkout-copy').textContent = registering
+    ? 'Crie uma conta ou entre para registrar o pedido.'
+    : 'Acesse sua conta para concluir o pedido.';
+  document.querySelector('#customer-password').autocomplete = registering ? 'new-password' : 'current-password';
+  document.querySelector('#submit-order').textContent = registering ? 'Criar conta e fazer pedido' : 'Entrar e fazer pedido';
+  elements.checkoutModeToggle.textContent = registering ? 'Já tenho cadastro' : 'Criar uma conta';
 }
 
 function resetCartDialog() {
@@ -357,6 +384,10 @@ function bindEvents() {
     document.querySelector('#customer-name').focus();
   });
   elements.checkoutForm.addEventListener('submit', createOrder);
+  elements.checkoutModeToggle.addEventListener('click', () => {
+    setCheckoutMode(state.checkoutMode === 'register' ? 'login' : 'register');
+    elements.checkoutMessage.textContent = '';
+  });
   elements.cartDialog.addEventListener('close', resetCartDialog);
 }
 

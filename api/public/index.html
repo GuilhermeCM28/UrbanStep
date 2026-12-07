@@ -76,6 +76,7 @@
     <footer class="site-footer">
       <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
       <p>Feito para acompanhar você.</p>
+      <a href="/admin.html" class="footer-link">Painel</a>
       <a href="/docs" class="footer-link">API</a>
     </footer>
 
@@ -113,19 +114,22 @@
       </div>
       <form class="checkout-form" id="checkout-form" hidden>
         <div class="checkout-heading">
-          <h3>Seus dados</h3>
-          <p>Vamos criar seu cadastro para registrar o pedido.</p>
+          <h3 id="checkout-title">Seus dados</h3>
+          <p id="checkout-copy">Crie uma conta ou entre para registrar o pedido.</p>
         </div>
-        <label for="customer-name">Nome</label>
-        <input id="customer-name" name="nome" autocomplete="name" required>
+        <button class="checkout-mode-toggle" id="checkout-mode-toggle" type="button">Já tenho cadastro</button>
+        <div id="registration-fields">
+          <label for="customer-name">Nome</label>
+          <input id="customer-name" name="nome" autocomplete="name" required>
+          <label for="customer-phone">Telefone <span>(opcional)</span></label>
+          <input id="customer-phone" name="telefone" type="tel" autocomplete="tel">
+        </div>
         <label for="customer-email">E-mail</label>
         <input id="customer-email" name="email" type="email" autocomplete="email" required>
-        <label for="customer-phone">Telefone <span>(opcional)</span></label>
-        <input id="customer-phone" name="telefone" type="tel" autocomplete="tel">
         <label for="customer-password">Senha</label>
         <input id="customer-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
         <p class="form-message" id="checkout-message" role="status"></p>
-        <button class="button button-dark" id="submit-order" type="submit">Criar cadastro e fazer pedido</button>
+        <button class="button button-dark" id="submit-order" type="submit">Criar conta e fazer pedido</button>
       </form>
       <div class="order-confirmation" id="order-confirmation" hidden>
         <span class="confirmation-mark" aria-hidden="true">✓</span>
