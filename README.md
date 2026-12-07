@@ -23,6 +23,9 @@ O perfil de cliente fica em `/perfil.html` e reúne itens salvos, pedidos e rese
   drops na loja. Cada seção só aparece se o perfil tiver a permissão correspondente
   (`frontend:admin.panel`, `frontend:admin.users`, `frontend:admin.profiles`).
 - As URLs antigas `/admin-profile.html` e `/admin-profiles.html` redirecionam para as seções equivalentes.
+- O perfil de cliente fica restrito ao que um usuário comum precisa: comprar, salvar produtos, reservar e
+  cancelar reservas, pedir trocas, gerenciar os próprios alertas e medidas. Excluir a conta, alterar ou apagar
+  reservas e trocas e listar alertas disparáveis são operações exclusivas da equipe.
 
 ### Organização do frontend (`api/public`)
 
@@ -63,8 +66,8 @@ essas variáveis para a API. Entre em `http://localhost:3333/login.html` e use o
 
 ## Publicar na Vercel com Supabase
 
-1. Crie um projeto PostgreSQL no Supabase e, no SQL Editor, execute `banco/init/urbanstep.sql`, `banco/migrations/20261207_create_program_permissions.sql`, `banco/migrations/20261207_create_user_program_permissions.sql`, `banco/migrations/20261207_add_profile_permission_management.sql` e `banco/migrations/20261208_unify_admin_pages.sql` em um banco novo. O script de inicialização apaga tabelas existentes antes de recriá-las.
-   Para um banco já existente, aplique as migrações ainda pendentes na ordem: `banco/migrations/20261207_create_itens_salvos.sql`, `banco/migrations/20261207_add_produto_imagem_url.sql`, `banco/migrations/20261207_create_program_permissions.sql`, `banco/migrations/20261207_create_user_program_permissions.sql`, `banco/migrations/20261207_add_profile_permission_management.sql` e `banco/migrations/20261208_unify_admin_pages.sql`. A migração de permissões individuais preserva os usuários existentes; a última cria o catálogo de rotas por tipo de perfil e habilita a gestão de perfis.
+1. Crie um projeto PostgreSQL no Supabase e, no SQL Editor, execute `banco/init/urbanstep.sql`, `banco/migrations/20261207_create_program_permissions.sql`, `banco/migrations/20261207_create_user_program_permissions.sql`, `banco/migrations/20261207_add_profile_permission_management.sql` , `banco/migrations/20261208_unify_admin_pages.sql` e `banco/migrations/20261208_restrict_customer_permissions.sql` em um banco novo. O script de inicialização apaga tabelas existentes antes de recriá-las.
+   Para um banco já existente, aplique as migrações ainda pendentes na ordem: `banco/migrations/20261207_create_itens_salvos.sql`, `banco/migrations/20261207_add_produto_imagem_url.sql`, `banco/migrations/20261207_create_program_permissions.sql`, `banco/migrations/20261207_create_user_program_permissions.sql`, `banco/migrations/20261207_add_profile_permission_management.sql` , `banco/migrations/20261208_unify_admin_pages.sql` e `banco/migrations/20261208_restrict_customer_permissions.sql`. A migração de permissões individuais preserva os usuários existentes; a última cria o catálogo de rotas por tipo de perfil e habilita a gestão de perfis.
 2. Importe este repositório na Vercel e defina **Root Directory** como `api`. O Express será publicado como uma Vercel Function; os arquivos em `api/public` serão servidos pela CDN.
 3. Nas variáveis de ambiente da Vercel, configure:
    - `DATABASE_URL`: string **Transaction pooler** do Supabase, obtida em **Connect**. Mantenha-a como segredo; não a coloque no repositório.

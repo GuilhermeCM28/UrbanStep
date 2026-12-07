@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Encontre seu próximo par na UrbanStep.">
     <title>UrbanStep — Tênis para todos os dias</title>
-    <link rel="stylesheet" href="/styles.css?v=unified-login-1">
-    <script type="module" src="/js/pages/store.js?v=unified-login-1"></script>
+    <link rel="stylesheet" href="/styles.css?v=header-account-1">
+    <script type="module" src="/js/pages/store.js?v=header-account-1"></script>
   </head>
   <body>
     <header class="site-header">
@@ -15,13 +15,15 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-link is-current" href="#catalogo">Tênis</a>
         <a class="nav-link" href="/drops.html">Drops</a>
-        <a class="nav-link" data-account-link href="/login.html">Entrar</a>
         <a class="nav-admin" data-admin-link href="/admin.html" hidden>Administração</a>
-        <button class="nav-link nav-logout" data-logout type="button" hidden>Sair</button>
       </nav>
-      <button class="cart-trigger" id="open-cart" type="button" aria-label="Abrir sacola">
-        Sacola <span class="cart-count" id="cart-count">0</span>
-      </button>
+      <div class="header-actions">
+        <a class="header-account" data-account-link href="/login.html">Entrar</a>
+        <button class="header-account header-logout" data-logout type="button" hidden>Sair</button>
+        <button class="cart-trigger" id="open-cart" type="button" aria-label="Abrir sacola">
+          Sacola <span class="cart-count" id="cart-count">0</span>
+        </button>
+      </div>
     </header>
 
     <main>
@@ -86,7 +88,6 @@
       <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
       <p>Feito para acompanhar você.</p>
       <a href="/drops.html" class="footer-link">Drops</a>
-      <a href="/perfil.html" class="footer-link">Conta</a>
       <a href="/docs" class="footer-link">API</a>
     </footer>
 
