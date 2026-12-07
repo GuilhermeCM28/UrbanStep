@@ -1,7 +1,10 @@
 import { Sequelize } from 'sequelize';
 import pg from 'pg';
 
-const ssl = process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined;
+const sslCa = process.env.DB_SSL_CA?.replace(/\\n/g, '\n');
+const ssl = process.env.DB_SSL === 'true'
+  ? { rejectUnauthorized: true, ...(sslCa ? { ca: sslCa } : {}) }
+  : undefined;
 const options = {
   dialect: 'postgres',
   dialectModule: pg,

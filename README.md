@@ -22,6 +22,7 @@ fica em `http://localhost:3333/admin.html`; operações administrativas exigem a
    - `DATABASE_URL`: string **Transaction pooler** do Supabase, obtida em **Connect**. Mantenha-a como segredo; não a coloque no repositório.
    - `DB_SSL=true`
    - `DB_POOL_MAX=1`
+   - Se os logs mostrarem erro de certificado (`SELF_SIGNED_CERT_IN_CHAIN`), baixe o certificado raiz em **Supabase → Database Settings → SSL Configuration → Download Certificate** e cadastre o conteúdo PEM na variável secreta `DB_SSL_CA`. A validação do certificado permanece ativa; não use `rejectUnauthorized=false`.
    - `ADMIN_EMAIL` e `ADMIN_PASSWORD`: credenciais do administrador do painel.
    - `SESSION_SECRET`: chave aleatória com pelo menos 32 caracteres. Gere-a localmente (por exemplo,
      `openssl rand -hex 32`) e cadastre-a como variável secreta na Vercel.
