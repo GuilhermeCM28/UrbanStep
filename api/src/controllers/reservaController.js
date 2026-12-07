@@ -15,7 +15,7 @@ const crud = criarCrudController(Reserva, {
 const listar = async (req, res) => {
   try {
     const where = pegarCampos(req.query, ['dropId', 'usuarioId', 'status']);
-    if (req.auth?.role === 'customer') where.usuarioId = req.auth.id;
+    if (req.auth?.accountType === 'customer') where.usuarioId = req.auth.id;
     const reservas = await Reserva.findAll({
       where,
       include: [{
@@ -35,7 +35,7 @@ const buscarPorId = async (req, res) => {
   try {
     const reserva = await Reserva.findByPk(req.params.id);
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada' });
-    if (req.auth?.role === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
+    if (req.auth?.accountType === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
     return res.json(reserva);
@@ -46,11 +46,11 @@ const buscarPorId = async (req, res) => {
 
 const criar = async (req, res) => {
   const { dropId, tamanho } = req.body ?? {};
-  const usuarioId = req.auth?.role === 'customer' ? req.auth.id : req.body?.usuarioId;
+  const usuarioId = req.auth?.accountType === 'customer' ? req.auth.id : req.body?.usuarioId;
   if (!dropId || !usuarioId || !tamanho) {
     return res.status(400).json({ error: 'dropId, usuarioId e tamanho são obrigatórios' });
   }
-  if (req.auth?.role === 'customer'
+  if (req.auth?.accountType === 'customer'
     && req.body?.usuarioId !== undefined
     && req.body?.usuarioId !== null
     && Number(req.body.usuarioId) !== req.auth.id) {
@@ -89,7 +89,7 @@ const atualizar = async (req, res) => {
   try {
     const reserva = await Reserva.findByPk(req.params.id);
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada' });
-    if (req.auth?.role === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
+    if (req.auth?.accountType === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
@@ -109,7 +109,7 @@ const atualizarStatus = async (req, res) => {
   try {
     const reserva = await Reserva.findByPk(req.params.id);
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada' });
-    if (req.auth?.role === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
+    if (req.auth?.accountType === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 
@@ -124,7 +124,7 @@ const remover = async (req, res) => {
   try {
     const reserva = await Reserva.findByPk(req.params.id);
     if (!reserva) return res.status(404).json({ error: 'Reserva não encontrada' });
-    if (req.auth?.role === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
+    if (req.auth?.accountType === 'customer' && Number(reserva.usuarioId) !== req.auth.id) {
       return res.status(404).json({ error: 'Reserva não encontrada' });
     }
 

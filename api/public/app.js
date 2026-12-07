@@ -6,6 +6,7 @@ const state = {
   selectedProduct: null,
   selectedSize: null,
   currentUser: null,
+  permissions: new Set(),
   savedProductIds: new Set(),
   checkoutMode: 'register',
   toastTimer: null,
@@ -20,6 +21,13 @@ const elements = {
   categoryFilter: document.querySelector('#category-filter'),
   sizeFilter: document.querySelector('#size-filter'),
   productDialog: document.querySelector('#product-dialog'),
+  adminProductActions: document.querySelector('#admin-product-actions'),
+  adminProductDialog: document.querySelector('#admin-product-dialog'),
+  adminProductForm: document.querySelector('#admin-product-form'),
+  adminProductMessage: document.querySelector('#admin-product-message'),
+  adminProductSubmit: document.querySelector('#submit-product'),
+  productStockRows: document.querySelector('#product-stock-rows'),
+  productImage: document.querySelector('#new-product-image'),
   cartDialog: document.querySelector('#cart-dialog'),
   cartItems: document.querySelector('#cart-items'),
   cartEmpty: document.querySelector('#cart-empty'),
@@ -107,6 +115,129 @@ function populateFilters(brands, categories) {
   }
 }
 
+function populateProductFormOptions(brands, categories) {
+  const brandSelect = document.querySelector('#new-product-brand');
+  const categorySelect = document.querySelector('#new-product-category');
+  for (const brand of brands) brandSelect.append(new Option(brand.nome, String(brand.id)));
+  for (const category of categories) categorySelect.append(new Option(category.nome, String(category.id)));
+}
+
+function addProductStockRow() {
+  const row = createElement('div', 'product-stock-row');
+  const size = document.createElement('select');
+  size.setAttribute('aria-label', 'Numeração');
+  size.required = true;
+  size.append(new Option('Tamanho', ''));
+  for (let value = 30; value <= 50; value += 1) size.append(new Option(`BR ${value}`, String(value)));
+
+  const quantity = document.createElement('input');
+  quantity.type = 'number';
+  quantity.min = '0';
+  quantity.step = '1';
+  quantity.value = '1';
+  quantity.required = true;
+  quantity.setAttribute('aria-label', 'Quantidade');
+
+  const remove = createElement('button', 'admin-stock-remove', 'Remover');
+  remove.type = 'button';
+  remove.addEventListener('click', () => row.remove());
+  row.append(size, quantity, remove);
+  elements.productStockRows.append(row);
+}
+
+function validProductStock() {
+  const sizes = new Set();
+  const stock = [...elements.productStockRows.querySelectorAll('.product-stock-row')].map((row) => ({
+    tamanho: Number(row.querySelector('select').value),
+    quantidade: Number(row.querySelector('input').value),
+  }));
+  const valid = stock.length > 0
+    && stock.every((item) => Number.isInteger(item.tamanho)
+      && item.tamanho >= 30 && item.tamanho <= 50
+      && Number.isInteger(item.quantidade) && item.quantidade >= 0
+      && !sizes.has(item.tamanho) && sizes.add(item.tamanho))
+    && stock.some((item) => item.quantidade > 0);
+  if (!valid) throw new Error('Informe tamanhos únicos entre 30 e 50 e ao menos uma quantidade disponível.');
+  return stock;
+}
+
+async function reloadCatalogProducts() {
+  const [products, stock] = await Promise.all([api('/produtos'), api('/estoque')]);
+  state.products = products;
+  state.stock = stock;
+  renderProducts();
+}
+
+async function submitProduct(event) {
+  event.preventDefault();
+  elements.adminProductMessage.textContent = '';
+  elements.adminProductSubmit.disabled = true;
+  let uploadedImageId = null;
+  let productCreated = false;
+
+  try {
+    const form = new FormData(elements.adminProductForm);
+    const stock = validProductStock();
+    const file = elements.productImage.files[0];
+    if (file && file.size > 4 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 4 MB.');
+
+    let imagemUrl = null;
+    if (file) {
+      const uploaded = await api('/admin/product-images', {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      uploadedImageId = uploaded.imageId;
+      imagemUrl = uploaded.imagemUrl;
+    }
+
+    const precoPromocional = form.get('precoPromocional');
+    const productData = {
+      nome: String(form.get('nome')).trim(),
+      descricao: String(form.get('descricao')).trim() || null,
+      marcaId: Number(form.get('marcaId')),
+      categoriaId: Number(form.get('categoriaId')),
+      genero: form.get('genero'),
+      cor: String(form.get('cor')).trim() || null,
+      material: String(form.get('material')).trim() || null,
+      preco: Number(form.get('preco')),
+      precoPromocional: precoPromocional ? Number(precoPromocional) : null,
+      imagemUrl,
+      ativo: true,
+      estoque: stock,
+    };
+    const product = await api('/produtos', {
+      method: 'POST',
+      body: JSON.stringify(productData),
+    });
+    productCreated = true;
+    elements.adminProductDialog.close();
+    elements.adminProductForm.reset();
+    elements.productStockRows.replaceChildren();
+    addProductStockRow();
+
+    try {
+      await reloadCatalogProducts();
+      showToast(`${product.nome} foi cadastrado para venda.`);
+    } catch (error) {
+      showToast(`Tênis #${product.id} cadastrado; não foi possível atualizar a lista: ${error.message}`);
+    }
+  } catch (error) {
+    let cleanupMessage = '';
+    if (uploadedImageId && !productCreated) {
+      try {
+        await api(`/admin/product-images/${encodeURIComponent(uploadedImageId)}`, { method: 'DELETE' });
+      } catch (cleanupError) {
+        cleanupMessage = ` A imagem temporária não pôde ser removida: ${cleanupError.message}`;
+      }
+    }
+    elements.adminProductMessage.textContent = `${error.message}${cleanupMessage}`;
+  } finally {
+    elements.adminProductSubmit.disabled = false;
+  }
+}
+
 function filteredProducts() {
   const term = elements.search.value.trim().toLocaleLowerCase('pt-BR');
   const brandId = elements.brandFilter.value;
@@ -145,6 +276,14 @@ function renderProducts() {
     art.dataset.tone = productTone(product.id);
     const brand = createElement('span', 'art-brand', product.marca?.nome ?? 'UrbanStep');
     art.append(brand);
+    if (product.imagemUrl) {
+      const image = createElement('img', 'product-image');
+      image.src = product.imagemUrl;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      art.append(image);
+    }
 
     const badge = createElement('span', `product-badge${availableCount ? '' : ' is-muted'}`, availableCount ? 'Em estoque' : 'Indisponível');
     art.append(badge);
@@ -179,7 +318,15 @@ function openProduct(product) {
 
   const art = document.querySelector('#dialog-product-art');
   art.dataset.tone = productTone(product.id);
-  art.replaceChildren(createElement('span', 'art-brand', product.marca?.nome ?? 'UrbanStep'));
+  const artBrand = createElement('span', 'art-brand', product.marca?.nome ?? 'UrbanStep');
+  art.replaceChildren(artBrand);
+  if (product.imagemUrl) {
+    const image = createElement('img', 'dialog-product-image');
+    image.src = product.imagemUrl;
+    image.alt = product.nome;
+    image.addEventListener('error', () => image.remove(), { once: true });
+    art.append(image);
+  }
   document.querySelector('#dialog-product-brand').textContent = `${product.marca?.nome ?? ''} · ${product.categoria?.nome ?? ''}`;
   document.querySelector('#dialog-product-name').textContent = product.nome;
   document.querySelector('#dialog-product-description').textContent = product.descricao || 'Um modelo selecionado para acompanhar sua rotina.';
@@ -457,6 +604,12 @@ function bindEvents() {
     document.querySelector(state.currentUser ? '#submit-order' : '#customer-name').focus();
   });
   elements.checkoutForm.addEventListener('submit', createOrder);
+  document.querySelector('#open-product-form').addEventListener('click', () => {
+    if (state.permissions.has('frontend:catalog.product.create')) elements.adminProductDialog.showModal();
+  });
+  document.querySelector('#close-product-form').addEventListener('click', () => elements.adminProductDialog.close());
+  document.querySelector('#add-product-stock-row').addEventListener('click', addProductStockRow);
+  elements.adminProductForm.addEventListener('submit', submitProduct);
   elements.checkoutModeToggle.addEventListener('click', () => {
     setCheckoutMode(state.checkoutMode === 'register' ? 'login' : 'register');
     elements.checkoutMessage.textContent = '';
@@ -476,15 +629,36 @@ async function initialize() {
 
     state.products = products;
     state.stock = stock;
+    let user;
     try {
-      const user = await (window.accountSessionPromise ?? api('/auth/me'));
-      if (user?.role === 'customer') {
-        state.currentUser = user;
-        const savedItems = await api('/itens-salvos');
-        state.savedProductIds = new Set(savedItems.map((item) => Number(item.produtoId)));
-      }
+      user = await (window.accountSessionPromise ?? api('/auth/me'));
     } catch (error) {
       if (error.status !== 401) showToast(error.message);
+    }
+
+    if (user?.role === 'customer') {
+      state.currentUser = user;
+      try {
+        const savedItems = await api('/itens-salvos');
+        state.savedProductIds = new Set(savedItems.map((item) => Number(item.produtoId)));
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+
+    if (user) {
+      try {
+        const programs = await api('/auth/permissions');
+        state.permissions = new Set(programs.map((program) => program.codigo));
+      } catch (error) {
+        showToast(error.message);
+      }
+    }
+
+    if (state.permissions.has('frontend:catalog.product.create')) {
+      elements.adminProductActions.hidden = false;
+      populateProductFormOptions(brands, categories);
+      addProductStockRow();
     }
 
     populateFilters(brands, categories);

@@ -5,6 +5,7 @@ const Produto = sequelize.define('Produto', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   nome: { type: DataTypes.STRING(120), allowNull: false },
   descricao: { type: DataTypes.TEXT },
+  imagemUrl: { type: DataTypes.TEXT },
   marcaId: { type: DataTypes.INTEGER, allowNull: false },
   categoriaId: { type: DataTypes.INTEGER, allowNull: false },
   genero: { type: DataTypes.STRING(10), allowNull: false },

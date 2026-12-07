@@ -21,8 +21,8 @@ app.get('/docs.json', (req, res) => res.json(swaggerSpec));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use(resolveSession);
-authRoute(app);
 app.use(authorizeApiRequest);
+authRoute(app);
 routes(app);
 
 export default app;

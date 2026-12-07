@@ -39,14 +39,17 @@ function showLogin(message = '') {
 }
 
 async function enterWorkspace(user) {
-  if (user.role !== 'admin') {
-    throw new Error('Esta área está disponível apenas para a conta administrativa.');
+  const programs = await request('/auth/permissions');
+  const permissions = new Set(programs.map((program) => program.codigo));
+  if (!permissions.has('frontend:admin.panel')) {
+    throw new Error('Seu perfil não tem permissão para acessar esta área.');
   }
+
   elements.loginPanel.hidden = true;
   elements.workspace.hidden = false;
   elements.adminName.textContent = user.nome;
   elements.loginMessage.textContent = '';
-  await loadOperations();
+  await loadOperations(permissions);
 }
 
 function resolveReference(value, spec, depth = 0) {
@@ -418,7 +421,7 @@ function createOperationCard(path, method, operation, pathItem, spec) {
   return card;
 }
 
-async function loadOperations() {
+async function loadOperations(permissions) {
   elements.groups.replaceChildren();
   elements.workspaceMessage.textContent = 'Carregando operações…';
   try {
@@ -427,6 +430,8 @@ async function loadOperations() {
     for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
       for (const [method, operation] of Object.entries(pathItem)) {
         if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+        const code = `backend:${method.toUpperCase()}:${path}`;
+        if (!permissions.has(code)) continue;
         const tag = operation.tags?.[0] ?? 'Outros';
         if (!grouped.has(tag)) grouped.set(tag, []);
         grouped.get(tag).push({ path, pathItem, method, operation });
@@ -448,7 +453,9 @@ async function loadOperations() {
       group.append(summary, content);
       elements.groups.append(group);
     }
-    elements.workspaceMessage.textContent = `${grouped.size} grupos de operações carregados.`;
+    elements.workspaceMessage.textContent = grouped.size
+      ? `${grouped.size} grupos de operações carregados.`
+      : 'Este perfil ainda não tem operações de API permitidas.';
   } catch (error) {
     elements.workspaceMessage.textContent = error.message;
   }

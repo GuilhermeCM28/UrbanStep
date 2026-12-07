@@ -9,6 +9,8 @@ export const createSessionToken = (user, secret, now = Date.now()) => {
     email: user.email,
     nome: user.nome,
     role: user.role,
+    profileCode: user.profileCode ?? user.role,
+    accountType: user.accountType ?? (user.role === 'customer' ? 'customer' : 'staff'),
     expiresAt: Math.floor(now / 1000) + SESSION_DURATION_SECONDS,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -36,11 +38,17 @@ export const readSessionToken = (token, secret, now = Date.now()) => {
     if (!payload.email || !payload.nome || !['admin', 'customer'].includes(payload.role)) return null;
     if (!Number.isInteger(payload.expiresAt) || payload.expiresAt <= Math.floor(now / 1000)) return null;
     if (payload.role === 'customer' && !Number.isInteger(payload.id)) return null;
+    const profileCode = payload.profileCode ?? payload.role;
+    const accountType = payload.accountType ?? (payload.role === 'customer' ? 'customer' : 'staff');
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(profileCode)) return null;
+    if (!['customer', 'staff'].includes(accountType)) return null;
     return {
       id: payload.id,
       email: payload.email,
       nome: payload.nome,
       role: payload.role,
+      profileCode,
+      accountType,
     };
   } catch {
     return null;

@@ -1,4 +1,5 @@
 import { SESSION_COOKIE, getSessionSecret, readSessionToken } from './session.js';
+import { listarProgramasDoPerfil } from './permissionService.js';
 
 const publicGetRoutes = [
   /^\/health$/,
@@ -9,48 +10,38 @@ const publicGetRoutes = [
   /^\/drops(?:\/\d+)?$/,
 ];
 
-const customerRoute = (method, path, body, userId) => {
-  if (path === '/itens-salvos') return ['GET', 'POST'].includes(method);
-  if (/^\/itens-salvos\/\d+$/.test(path)) return method === 'DELETE';
+const normalizePath = (path) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
-  const userPath = path.match(/^\/usuarios\/(\d+)(?:\/(medidas|produtos-no-tamanho|troca-gratis))?$/);
-  if (userPath && Number(userPath[1]) === userId) {
-    if (!userPath[2]) return ['GET', 'PUT', 'DELETE'].includes(method);
-    if (userPath[2] === 'medidas') return ['GET', 'PUT', 'DELETE'].includes(method);
-    return method === 'GET';
+export const matchesRouteTemplate = (template, path) => {
+  const templateParts = normalizePath(template).split('/').filter(Boolean);
+  const pathParts = normalizePath(path).split('/').filter(Boolean);
+  if (templateParts.length !== pathParts.length) return false;
+
+  return templateParts.every((part, index) => (
+    (part.startsWith('{') && part.endsWith('}'))
+    || (part.startsWith(':') && part.length > 1)
+    || part === pathParts[index]
+  ));
+};
+
+const customerRequestWithinScope = ({ method, path, body, userId }) => {
+  const userPath = path.match(/^\/usuarios\/(\d+)(?:\/|$)/);
+  if (userPath && Number(userPath[1]) !== userId) return false;
+
+  if (path === '/pedidos' && method === 'POST' && Number(body?.usuarioId) !== userId) return false;
+  if (['/reservas', '/alertas'].includes(path)
+    && method === 'POST'
+    && body?.usuarioId !== undefined
+    && body?.usuarioId !== null
+    && Number(body.usuarioId) !== userId) {
+    return false;
   }
-
-  if (path === '/pedidos') {
-    if (method === 'GET') return true;
-    return method === 'POST' && Number(body?.usuarioId) === userId;
+  if (/^\/reservas\/\d+\/status$/.test(path)
+    && method === 'PATCH'
+    && body?.status !== 'cancelada') {
+    return false;
   }
-  if (/^\/pedidos\/\d+$/.test(path) && method === 'GET') return true;
-  if (/^\/pedidos\/\d+\/itens$/.test(path) && method === 'GET') return true;
-  if (/^\/itens-pedido\/\d+$/.test(path) && method === 'GET') return true;
-
-  if (path === '/reservas') {
-    if (method === 'GET') return true;
-    return method === 'POST'
-      && (body?.usuarioId === undefined
-        || body?.usuarioId === null
-        || Number(body.usuarioId) === userId);
-  }
-  if (/^\/reservas\/\d+$/.test(path)) return ['GET', 'PUT', 'DELETE'].includes(method);
-  if (/^\/reservas\/\d+\/status$/.test(path)) {
-    return method === 'PATCH' && body?.status === 'cancelada';
-  }
-
-  if (path === '/trocas') return ['GET', 'POST'].includes(method);
-  if (/^\/trocas\/\d+$/.test(path)) return ['GET', 'PUT', 'DELETE'].includes(method);
-
-  if (path === '/alertas') {
-    if (method === 'GET') return true;
-    return method === 'POST' && Number(body?.usuarioId) === userId;
-  }
-  if (path === '/alertas/disparaveis') return method === 'GET';
-  if (/^\/alertas\/\d+$/.test(path)) return ['GET', 'PUT', 'DELETE'].includes(method);
-
-  return false;
+  return true;
 };
 
 export const resolveSession = (req, res, next) => {
@@ -61,18 +52,40 @@ export const resolveSession = (req, res, next) => {
   next();
 };
 
-export const authorizeApiRequest = (req, res, next) => {
+export const createAuthorizeApiRequest = (loadPrograms = listarProgramasDoPerfil) => async (req, res, next) => {
   const { method, path } = req;
+  if (method === 'POST' && path === '/auth/login') return next();
   if (method === 'GET' && publicGetRoutes.some((route) => route.test(path))) return next();
   if (method === 'POST' && path === '/usuarios') return next();
 
   if (!req.auth) return res.status(401).json({ error: 'Autenticação necessária' });
   if (path === '/itens-salvos' || /^\/itens-salvos\/\d+$/.test(path)) {
-    if (req.auth.role !== 'customer') {
+    if (req.auth.accountType !== 'customer') {
       return res.status(403).json({ error: 'Esta operação é exclusiva para contas de cliente' });
     }
   }
-  if (req.auth.role === 'admin') return next();
-  if (customerRoute(method, path, req.body, req.auth.id)) return next();
-  return res.status(403).json({ error: 'Operação não autorizada para este usuário' });
+
+  try {
+    const profileCode = req.auth.profileCode ?? req.auth.role;
+    const programs = await loadPrograms(profileCode);
+    const allowed = programs.some((program) => (
+      program.tipo === 'backend'
+      && program.metodo === method
+      && matchesRouteTemplate(program.urlPrograma, path)
+    ));
+    if (!allowed) {
+      return res.status(403).json({ error: 'Seu perfil não tem permissão para esta operação' });
+    }
+
+    if (req.auth.accountType === 'customer'
+      && !customerRequestWithinScope({ method, path, body: req.body, userId: req.auth.id })) {
+      return res.status(403).json({ error: 'Só é possível acessar dados da própria conta' });
+    }
+    return next();
+  } catch (error) {
+    console.error('Falha ao consultar permissões do perfil:', error);
+    return res.status(500).json({ error: 'Não foi possível validar as permissões no momento' });
+  }
 };
+
+export const authorizeApiRequest = createAuthorizeApiRequest();

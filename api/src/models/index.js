@@ -11,6 +11,18 @@ import Reserva from './reservaModel.js';
 import Troca from './trocaModel.js';
 import Alerta from './alertaModel.js';
 import ItemSalvo from './itemSalvoModel.js';
+import Perfil from './perfilModel.js';
+import Programa from './programaModel.js';
+import ProgramaPerfil from './programaPerfilModel.js';
+
+Usuario.belongsTo(Perfil, { foreignKey: 'perfilId', as: 'perfil' });
+Perfil.hasMany(Usuario, { foreignKey: 'perfilId', as: 'usuarios' });
+Perfil.belongsToMany(Programa, { through: ProgramaPerfil, foreignKey: 'perfilId', otherKey: 'programaId', as: 'programas' });
+Programa.belongsToMany(Perfil, { through: ProgramaPerfil, foreignKey: 'programaId', otherKey: 'perfilId', as: 'perfis' });
+Perfil.hasMany(ProgramaPerfil, { foreignKey: 'perfilId', as: 'permissoes' });
+ProgramaPerfil.belongsTo(Perfil, { foreignKey: 'perfilId', as: 'perfil' });
+Programa.hasMany(ProgramaPerfil, { foreignKey: 'programaId', as: 'perfisPrograma' });
+ProgramaPerfil.belongsTo(Programa, { foreignKey: 'programaId', as: 'programa' });
 
 Usuario.hasOne(MedidaUsuario, { foreignKey: 'usuarioId', as: 'medida' });
 MedidaUsuario.belongsTo(Usuario, { foreignKey: 'usuarioId', as: 'usuario' });
@@ -60,4 +72,5 @@ ItemSalvo.belongsTo(Produto, { foreignKey: 'produtoId', as: 'produto' });
 export {
   Usuario, MedidaUsuario, Marca, Categoria, Produto, Estoque,
   Pedido, ItemPedido, Drop, Reserva, Troca, Alerta, ItemSalvo,
+  Perfil, Programa, ProgramaPerfil,
 };

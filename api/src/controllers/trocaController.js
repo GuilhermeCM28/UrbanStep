@@ -26,7 +26,7 @@ const listar = async (req, res) => {
   try {
     const where = pegarCampos(req.query, ['itemPedidoId', 'status']);
     const options = { where, order: [['id', 'ASC']] };
-    if (req.auth?.role === 'customer') {
+    if (req.auth?.accountType === 'customer') {
       options.include = [{
         model: ItemPedido,
         as: 'item',
@@ -50,7 +50,7 @@ const listar = async (req, res) => {
 
 const buscarPorId = async (req, res) => {
   try {
-    const troca = req.auth?.role === 'customer'
+    const troca = req.auth?.accountType === 'customer'
       ? await trocaDoUsuario(req.params.id, req.auth.id)
       : await Troca.findByPk(req.params.id);
     if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
@@ -62,7 +62,7 @@ const buscarPorId = async (req, res) => {
 
 const atualizar = async (req, res) => {
   try {
-    const troca = req.auth?.role === 'customer'
+    const troca = req.auth?.accountType === 'customer'
       ? await trocaDoUsuario(req.params.id, req.auth.id)
       : await Troca.findByPk(req.params.id);
     if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
@@ -76,7 +76,7 @@ const atualizar = async (req, res) => {
 
 const remover = async (req, res) => {
   try {
-    const troca = req.auth?.role === 'customer'
+    const troca = req.auth?.accountType === 'customer'
       ? await trocaDoUsuario(req.params.id, req.auth.id)
       : await Troca.findByPk(req.params.id);
     if (!troca) return res.status(404).json({ error: 'Troca não encontrada' });
@@ -102,7 +102,7 @@ const contarTrocasDoUsuario = (usuarioId, transaction) => Troca.count({
 
 const trocaGratisDisponivel = async (req, res) => {
   try {
-    const usuarioId = req.auth?.role === 'customer' ? req.auth.id : req.params.usuarioId;
+    const usuarioId = req.auth?.accountType === 'customer' ? req.auth.id : req.params.usuarioId;
     const trocas = await contarTrocasDoUsuario(usuarioId);
     return res.json({ disponivel: trocas === 0 });
   } catch (error) {
@@ -122,7 +122,7 @@ const criar = async (req, res) => {
       });
       if (!item) throw new ErroNegocio(404, 'Item de pedido não encontrado');
       if (item.pedido.status !== 'entregue') throw new ErroNegocio(409, 'Só é possível trocar itens de pedidos entregues');
-      if (req.auth?.role === 'customer' && Number(item.pedido.usuarioId) !== req.auth.id) {
+      if (req.auth?.accountType === 'customer' && Number(item.pedido.usuarioId) !== req.auth.id) {
         throw new ErroNegocio(404, 'Item de pedido não encontrado');
       }
 

@@ -8,9 +8,22 @@ const elements = {
   reservationMessage: document.querySelector('#reservation-message'),
   reservationSize: document.querySelector('#reservation-size'),
   submitReservation: document.querySelector('#submit-reservation'),
+  adminDropActions: document.querySelector('#admin-drop-actions'),
+  adminDropDialog: document.querySelector('#admin-drop-dialog'),
+  adminDropForm: document.querySelector('#admin-drop-form'),
+  adminDropProduct: document.querySelector('#new-drop-product'),
+  adminDropMessage: document.querySelector('#admin-drop-message'),
+  adminDropSubmit: document.querySelector('#submit-drop'),
 };
 
-const state = { user: null, drops: [], reservedDropIds: new Set(), activeDrop: null, submittingReservation: false };
+const state = {
+  user: null,
+  permissions: new Set(),
+  drops: [],
+  reservedDropIds: new Set(),
+  activeDrop: null,
+  submittingReservation: false,
+};
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -52,7 +65,10 @@ function formatDate(value) {
 }
 
 function parseDropDate(value) {
-  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
+  const dateValue = String(value);
+  if (/[zZ]$|[+-]\d{2}:\d{2}$/.test(dateValue)) return new Date(dateValue);
+
+  const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/);
   if (!match) return new Date(value);
 
   const [, year, month, day, hour, minute, second = '00'] = match;
@@ -93,6 +109,14 @@ function renderDrop(drop, index, now) {
   top.append(number, badge);
 
   const product = createElement('h3', 'drop-product', drop.produto?.nome ?? `Produto #${drop.produtoId}`);
+  if (drop.produto?.imagemUrl) {
+    const image = createElement('img', 'drop-product-image');
+    image.src = drop.produto.imagemUrl;
+    image.alt = drop.produto.nome;
+    image.loading = 'lazy';
+    image.addEventListener('error', () => image.remove(), { once: true });
+    card.append(image);
+  }
   const productId = createElement('p', 'drop-product-id', `ID do produto: ${drop.produtoId}`);
   const details = createElement('dl', 'drop-details');
   details.append(
@@ -275,18 +299,98 @@ async function submitReservation() {
   }
 }
 
-async function initialize() {
+async function openDropForm() {
+  if (!state.permissions.has('frontend:drops.create')) return;
+  elements.adminDropMessage.textContent = 'Carregando tênis…';
+  elements.adminDropMessage.classList.remove('is-error');
+  elements.adminDropProduct.replaceChildren(new Option('Selecione um tênis', ''));
+  elements.adminDropDialog.showModal();
+
   try {
-    const user = await (window.accountSessionPromise ?? api('/auth/me'));
-    if (user?.role === 'customer') {
-      state.user = user;
+    const products = await api('/produtos');
+    for (const product of products) {
+      elements.adminDropProduct.append(new Option(product.nome, String(product.id)));
+    }
+    elements.adminDropMessage.textContent = products.length
+      ? ''
+      : 'Cadastre um tênis ativo antes de criar um drop.';
+  } catch (error) {
+    elements.adminDropMessage.textContent = error.message;
+    elements.adminDropMessage.classList.add('is-error');
+  }
+}
+
+async function submitDrop(event) {
+  event.preventDefault();
+  elements.adminDropMessage.textContent = '';
+  elements.adminDropMessage.classList.remove('is-error');
+  elements.adminDropSubmit.disabled = true;
+
+  try {
+    const form = new FormData(elements.adminDropForm);
+    const inicioReservas = String(form.get('inicioReservas') ?? '');
+    const dataLancamento = String(form.get('dataLancamento') ?? '');
+    const inicioReservasDate = new Date(inicioReservas);
+    const dataLancamentoDate = new Date(dataLancamento);
+    const quantidadeTotal = Number(form.get('quantidadeTotal'));
+    if (!Number.isFinite(inicioReservasDate.getTime())
+      || !Number.isFinite(dataLancamentoDate.getTime())
+      || dataLancamentoDate <= inicioReservasDate) {
+      throw new Error('A data de lançamento deve ser posterior ao início das reservas.');
+    }
+    if (!Number.isInteger(quantidadeTotal) || quantidadeTotal < 1) {
+      throw new Error('A quantidade total deve ser um inteiro maior que zero.');
+    }
+
+    const drop = await api('/drops', {
+      method: 'POST',
+      body: JSON.stringify({
+        produtoId: Number(form.get('produtoId')),
+        inicioReservas: inicioReservasDate.toISOString(),
+        dataLancamento: dataLancamentoDate.toISOString(),
+        quantidadeTotal,
+      }),
+    });
+    elements.adminDropDialog.close();
+    elements.adminDropForm.reset();
+    await loadDrops();
+    elements.message.textContent = `Drop #${drop.id} cadastrado.`;
+  } catch (error) {
+    elements.adminDropMessage.textContent = error.message;
+    elements.adminDropMessage.classList.add('is-error');
+  } finally {
+    elements.adminDropSubmit.disabled = false;
+  }
+}
+
+async function initialize() {
+  let user;
+  try {
+    user = await (window.accountSessionPromise ?? api('/auth/me'));
+  } catch (error) {
+    if (error.status !== 401) elements.message.textContent = error.message;
+  }
+
+  if (user?.role === 'customer') {
+    state.user = user;
+    try {
       const reservations = await api('/reservas');
       state.reservedDropIds = new Set(reservations
         .filter((reservation) => reservation.status !== 'cancelada')
         .map((reservation) => Number(reservation.dropId)));
+    } catch (error) {
+      if (error.status !== 401) elements.message.textContent = error.message;
     }
-  } catch (error) {
-    if (error.status !== 401) elements.message.textContent = error.message;
+  }
+
+  if (user) {
+    try {
+      const programs = await api('/auth/permissions');
+      state.permissions = new Set(programs.map((program) => program.codigo));
+      elements.adminDropActions.hidden = !state.permissions.has('frontend:drops.create');
+    } catch (error) {
+      elements.message.textContent = error.message;
+    }
   }
 
   await loadDrops();
@@ -302,6 +406,9 @@ async function initialize() {
 
 elements.refresh.addEventListener('click', loadDrops);
 elements.submitReservation.addEventListener('click', submitReservation);
+document.querySelector('#open-drop-form').addEventListener('click', openDropForm);
+document.querySelector('#close-drop-form').addEventListener('click', () => elements.adminDropDialog.close());
+elements.adminDropForm.addEventListener('submit', submitDrop);
 elements.reservationSize.addEventListener('change', () => {
   elements.submitReservation.disabled = !elements.reservationSize.value || state.submittingReservation;
 });

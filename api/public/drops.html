@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Acompanhe os próximos drops da UrbanStep.">
     <title>Drops — UrbanStep</title>
-    <link rel="stylesheet" href="/styles.css?v=account-20261207">
-    <link rel="stylesheet" href="/drops.css?v=account-20261207">
-    <script src="/account-nav.js?v=account-20261207" defer></script>
-    <script src="/drops.js?v=account-20261207" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=admin-create-20261207">
+    <link rel="stylesheet" href="/drops.css?v=admin-create-20261207">
+    <script src="/account-nav.js?v=admin-create-20261207" defer></script>
+    <script src="/drops.js?v=admin-create-20261207" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -37,7 +37,12 @@
             <p class="eyebrow">AGENDA DE LANÇAMENTOS</p>
             <h2 id="drops-list-title">Todos os drops</h2>
           </div>
-          <p class="drops-count" id="drops-count" aria-live="polite"></p>
+          <div class="drops-heading-actions">
+            <p class="drops-count" id="drops-count" aria-live="polite"></p>
+            <div id="admin-drop-actions" hidden>
+              <button class="drops-admin-button" id="open-drop-form" type="button">Cadastrar drop</button>
+            </div>
+          </div>
         </div>
         <p class="drops-message" id="drops-message" role="status">Carregando drops…</p>
         <div class="drops-grid" id="drops-grid"></div>
@@ -65,6 +70,29 @@
         </select>
         <button class="button button-dark" id="submit-reservation" type="button" disabled>Confirmar reserva</button>
       </div>
+    </dialog>
+
+    <dialog class="admin-form-dialog" id="admin-drop-dialog" aria-labelledby="admin-drop-title">
+      <button class="dialog-close" id="close-drop-form" type="button" aria-label="Fechar">×</button>
+      <form class="admin-form" id="admin-drop-form">
+        <p class="eyebrow">ADMINISTRAÇÃO · LANÇAMENTOS</p>
+        <h2 id="admin-drop-title">Cadastrar drop</h2>
+        <p class="admin-form-copy">Escolha um tênis ativo e configure o período de reservas.</p>
+        <div class="admin-form-grid">
+          <label for="new-drop-product">Tênis</label>
+          <select id="new-drop-product" name="produtoId" required>
+            <option value="">Carregando tênis…</option>
+          </select>
+          <label for="new-drop-reservation-start">Início das reservas</label>
+          <input id="new-drop-reservation-start" name="inicioReservas" type="datetime-local" required>
+          <label for="new-drop-launch-date">Data de lançamento</label>
+          <input id="new-drop-launch-date" name="dataLancamento" type="datetime-local" required>
+          <label for="new-drop-capacity">Quantidade total</label>
+          <input id="new-drop-capacity" name="quantidadeTotal" type="number" min="1" step="1" required>
+        </div>
+        <p class="admin-form-message" id="admin-drop-message" role="status"></p>
+        <button class="button button-dark" id="submit-drop" type="submit">Publicar drop</button>
+      </form>
     </dialog>
   </body>
 </html>

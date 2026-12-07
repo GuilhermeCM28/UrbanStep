@@ -22,7 +22,7 @@ const comItens = {
 const listar = async (req, res) => {
   try {
     const where = pegarCampos(req.query, ['usuarioId', 'status']);
-    if (req.auth?.role === 'customer') where.usuarioId = req.auth.id;
+    if (req.auth?.accountType === 'customer') where.usuarioId = req.auth.id;
 
     const pedidos = await Pedido.findAll({
       where,
@@ -39,7 +39,7 @@ const buscarPorId = async (req, res) => {
   try {
     const pedido = await Pedido.findByPk(req.params.id, comItens);
     if (!pedido) return res.status(404).json({ error: 'Pedido não encontrado' });
-    if (req.auth?.role === 'customer' && Number(pedido.usuarioId) !== req.auth.id) {
+    if (req.auth?.accountType === 'customer' && Number(pedido.usuarioId) !== req.auth.id) {
       return res.status(404).json({ error: 'Pedido não encontrado' });
     }
     return res.json(pedido);
@@ -50,11 +50,11 @@ const buscarPorId = async (req, res) => {
 
 const criar = async (req, res) => {
   const { itens } = req.body ?? {};
-  const usuarioId = req.auth?.role === 'customer' ? req.auth.id : req.body?.usuarioId;
+  const usuarioId = req.auth?.accountType === 'customer' ? req.auth.id : req.body?.usuarioId;
   if (!usuarioId || !Array.isArray(itens) || itens.length === 0) {
     return res.status(400).json({ error: 'usuarioId e itens são obrigatórios' });
   }
-  if (req.auth?.role === 'customer' && Number(req.body?.usuarioId) !== req.auth.id) {
+  if (req.auth?.accountType === 'customer' && Number(req.body?.usuarioId) !== req.auth.id) {
     return res.status(403).json({ error: 'Só é possível criar pedidos para a própria conta' });
   }
   if (!itens.every((item) => item.estoqueId && Number.isInteger(item.quantidade) && item.quantidade > 0)) {

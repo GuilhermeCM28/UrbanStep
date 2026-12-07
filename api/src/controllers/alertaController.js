@@ -15,7 +15,7 @@ const crud = criarCrudController(Alerta, {
 const listar = async (req, res) => {
   try {
     const where = pegarCampos(req.query, ['usuarioId', 'produtoId', 'tipo', 'ativo']);
-    if (req.auth?.role === 'customer') where.usuarioId = req.auth.id;
+    if (req.auth?.accountType === 'customer') where.usuarioId = req.auth.id;
     const alertas = await Alerta.findAll({
       where,
       include: [{ model: Produto, as: 'produto', attributes: ['id', 'nome'] }],
@@ -32,7 +32,7 @@ const buscarPorId = async (req, res) => {
     const alerta = await Alerta.findByPk(req.params.id, {
       include: [{ model: Produto, as: 'produto', attributes: ['id', 'nome'] }],
     });
-    if (!alerta || (req.auth?.role === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
+    if (!alerta || (req.auth?.accountType === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
       return res.status(404).json({ error: 'Alerta não encontrado' });
     }
     return res.json(alerta);
@@ -42,7 +42,7 @@ const buscarPorId = async (req, res) => {
 };
 
 const criar = async (req, res) => {
-  if (req.auth?.role === 'customer' && Number(req.body?.usuarioId) !== req.auth.id) {
+  if (req.auth?.accountType === 'customer' && Number(req.body?.usuarioId) !== req.auth.id) {
     return res.status(403).json({ error: 'Só é possível criar alertas para a própria conta' });
   }
   return crud.criar(req, res);
@@ -51,11 +51,11 @@ const criar = async (req, res) => {
 const atualizar = async (req, res) => {
   try {
     const alerta = await Alerta.findByPk(req.params.id);
-    if (!alerta || (req.auth?.role === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
+    if (!alerta || (req.auth?.accountType === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
       return res.status(404).json({ error: 'Alerta não encontrado' });
     }
 
-    const campos = req.auth?.role === 'customer'
+    const campos = req.auth?.accountType === 'customer'
       ? ['produtoId', 'tamanho', 'tipo', 'ativo']
       : ['usuarioId', 'produtoId', 'tamanho', 'tipo', 'ativo'];
     await alerta.update(pegarCampos(req.body, campos));
@@ -68,7 +68,7 @@ const atualizar = async (req, res) => {
 const remover = async (req, res) => {
   try {
     const alerta = await Alerta.findByPk(req.params.id);
-    if (!alerta || (req.auth?.role === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
+    if (!alerta || (req.auth?.accountType === 'customer' && Number(alerta.usuarioId) !== req.auth.id)) {
       return res.status(404).json({ error: 'Alerta não encontrado' });
     }
 
@@ -100,7 +100,7 @@ const disparaveis = async (req, res) => {
        ORDER BY a.id
     `, {
       replacements: {
-        usuarioId: req.auth?.role === 'customer' ? req.auth.id : (req.query.usuarioId ?? null),
+        usuarioId: req.auth?.accountType === 'customer' ? req.auth.id : (req.query.usuarioId ?? null),
       },
       type: QueryTypes.SELECT,
     });

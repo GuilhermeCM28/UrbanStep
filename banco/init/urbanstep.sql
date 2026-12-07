@@ -46,6 +46,7 @@ CREATE TABLE produtos (
     id                 SERIAL PRIMARY KEY,
     nome               VARCHAR(120)  NOT NULL,
     descricao          TEXT,
+    imagem_url         TEXT,
     marca_id           INT           NOT NULL REFERENCES marcas(id),
     categoria_id       INT           NOT NULL REFERENCES categorias(id),
     genero             VARCHAR(10)   NOT NULL CHECK (genero IN ('masculino', 'feminino', 'unissex')),

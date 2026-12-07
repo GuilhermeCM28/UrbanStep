@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { Usuario } from '../models/index.js';
+import { Perfil, Usuario } from '../models/index.js';
 import { criarCrudController, faltando, pegarCampos } from '../utils/crudController.js';
 import { tratarErro } from '../utils/tratarErro.js';
 
@@ -20,8 +20,20 @@ const criar = async (req, res) => {
   }
 
   try {
+    const perfilCliente = await Perfil.findOne({
+      where: { codigo: 'customer' },
+      attributes: ['id'],
+    });
+    if (!perfilCliente) {
+      return res.status(503).json({ error: 'O perfil de cliente não está configurado' });
+    }
+
     const senhaHash = await bcrypt.hash(req.body.senha, 10);
-    const usuario = await Usuario.create({ ...pegarCampos(req.body, CAMPOS), senhaHash });
+    const usuario = await Usuario.create({
+      ...pegarCampos(req.body, CAMPOS),
+      senhaHash,
+      perfilId: perfilCliente.id,
+    });
     return res.status(201).json(usuario);
   } catch (error) {
     return tratarErro(res, error);

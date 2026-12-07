@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Encontre seu próximo par na UrbanStep.">
     <title>UrbanStep — Tênis para todos os dias</title>
-    <link rel="stylesheet" href="/styles.css?v=checkout-session-20261207">
-    <script src="/account-nav.js?v=account-20261207" defer></script>
-    <script src="/app.js?v=checkout-session-20261207" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=admin-create-20261207">
+    <script src="/account-nav.js?v=admin-create-20261207" defer></script>
+    <script src="/app.js?v=admin-create-20261207" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -39,7 +39,12 @@
             <p class="eyebrow">SELEÇÃO URBANSTEP</p>
             <h2 id="catalog-title">Tênis</h2>
           </div>
-          <p class="result-count" id="result-count" aria-live="polite"></p>
+          <div class="catalog-heading-actions">
+            <p class="result-count" id="result-count" aria-live="polite"></p>
+            <div id="admin-product-actions" hidden>
+              <button class="button button-dark admin-action-button" id="open-product-form" type="button">Cadastrar tênis</button>
+            </div>
+          </div>
         </div>
 
         <div class="catalog-layout">
@@ -145,6 +150,54 @@
         <p id="confirmation-copy"></p>
         <button class="button button-dark" type="button" data-close-cart>Voltar à coleção</button>
       </div>
+    </dialog>
+
+    <dialog class="admin-form-dialog" id="admin-product-dialog" aria-labelledby="admin-product-title">
+      <button class="dialog-close" id="close-product-form" type="button" aria-label="Fechar">×</button>
+      <form class="admin-form" id="admin-product-form">
+        <p class="eyebrow">ADMINISTRAÇÃO · CATÁLOGO</p>
+        <h2 id="admin-product-title">Cadastrar tênis</h2>
+        <p class="admin-form-copy">Cadastre os dados do produto, imagem e estoque inicial por numeração.</p>
+        <div class="admin-form-grid">
+          <label for="new-product-name">Nome</label>
+          <input id="new-product-name" name="nome" maxlength="120" required>
+          <label for="new-product-description">Descrição</label>
+          <textarea id="new-product-description" name="descricao" rows="3"></textarea>
+          <label for="new-product-brand">Marca</label>
+          <select id="new-product-brand" name="marcaId" required>
+            <option value="">Selecione uma marca</option>
+          </select>
+          <label for="new-product-category">Categoria</label>
+          <select id="new-product-category" name="categoriaId" required>
+            <option value="">Selecione uma categoria</option>
+          </select>
+          <label for="new-product-gender">Público</label>
+          <select id="new-product-gender" name="genero" required>
+            <option value="unissex">Unissex</option>
+            <option value="masculino">Masculino</option>
+            <option value="feminino">Feminino</option>
+          </select>
+          <label for="new-product-color">Cor <span>(opcional)</span></label>
+          <input id="new-product-color" name="cor" maxlength="40">
+          <label for="new-product-material">Material <span>(opcional)</span></label>
+          <input id="new-product-material" name="material" maxlength="40">
+          <label for="new-product-price">Preço</label>
+          <input id="new-product-price" name="preco" type="number" min="0.01" step="0.01" required>
+          <label for="new-product-sale-price">Preço promocional <span>(opcional)</span></label>
+          <input id="new-product-sale-price" name="precoPromocional" type="number" min="0.01" step="0.01">
+          <label for="new-product-image">Imagem do tênis <span>(opcional, até 4 MB)</span></label>
+          <input id="new-product-image" name="imagem" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+        </div>
+        <div class="admin-stock-editor">
+          <div class="admin-stock-heading">
+            <span>Estoque inicial</span>
+            <button class="admin-inline-button" id="add-product-stock-row" type="button">Adicionar numeração</button>
+          </div>
+          <div class="admin-stock-rows" id="product-stock-rows"></div>
+        </div>
+        <p class="admin-form-message" id="admin-product-message" role="status"></p>
+        <button class="button button-dark" id="submit-product" type="submit">Cadastrar tênis</button>
+      </form>
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>

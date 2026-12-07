@@ -12,7 +12,7 @@ export default criarCrudController(Drop, {
   filtros: ['produtoId'],
   consulta: {
     attributes: { include: [[reservasAtivas, 'reservasAtivas']] },
-    include: [{ model: Produto, as: 'produto', attributes: ['id', 'nome'] }],
+    include: [{ model: Produto, as: 'produto', attributes: ['id', 'nome', 'imagemUrl'] }],
   },
   naoEncontrado: 'Drop não encontrado',
 });

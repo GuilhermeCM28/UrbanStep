@@ -30,7 +30,9 @@
 }
 .drops-heading .eyebrow { margin-bottom: 7px; }
 .drops-heading h2 { margin: 0; font-size: 22px; font-weight: 550; letter-spacing: -.5px; }
+.drops-heading-actions { display: flex; align-items: center; gap: 18px; }
 .drops-count { margin: 0; color: var(--muted); font-size: 11px; }
+.drops-admin-button { min-height: 36px; padding: 0 12px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; font-size: 11px; }
 .drops-message { min-height: 20px; margin: 17px 0 0; color: var(--muted); font-size: 12px; }
 .drops-message.is-error { color: #a53d2a; }
 .drops-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -40,6 +42,7 @@
 .drop-status { padding: 5px 8px; background: #eceee9; color: #4b5947; font-size: 9px; font-weight: 700; text-transform: uppercase; }
 .drop-status.is-open { background: #e7eee6; color: #436447; }
 .drop-status.is-full, .drop-status.is-released { background: #efeeeb; color: #777872; }
+.drop-product-image { display: block; width: 100%; max-height: 230px; aspect-ratio: 16 / 9; margin-top: 16px; background: #e8e7e1; object-fit: cover; }
 .drop-product { margin: 20px 0 5px; font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
 .drop-product-id { margin: 0; color: var(--muted); font-size: 10px; }
 .drop-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 23px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -73,4 +76,5 @@
   .drops-intro { align-items: flex-start; flex-direction: column; justify-content: end; gap: 15px; }
   .drops-refresh { min-height: 34px; }
   .drops-heading h2 { font-size: 20px; }
+  .drops-heading-actions { align-items: flex-end; flex-direction: column; gap: 8px; }
 }

@@ -32,26 +32,39 @@ const login = async (req, res) => {
         return res.status(401).json({ error: 'E-mail ou senha inválidos' });
       }
 
-      const admin = { id: null, email: configuredAdminEmail, nome: 'Administrador', role: 'admin' };
+      const admin = {
+        id: null,
+        email: configuredAdminEmail,
+        nome: 'Administrador',
+        role: 'admin',
+        profileCode: 'admin',
+        accountType: 'staff',
+      };
       setSession(res, admin);
       return res.json(admin);
     }
 
     const usuario = await Usuario.findOne({
       where: where(fn('LOWER', col('email')), email),
+      include: [{ association: 'perfil', attributes: ['codigo', 'tipoPerfil'] }],
     });
     if (!usuario || !(await bcrypt.compare(password, usuario.senhaHash))) {
       return res.status(401).json({ error: 'E-mail ou senha inválidos' });
     }
+    if (!usuario.perfil) {
+      return res.status(503).json({ error: 'O perfil da conta não está configurado' });
+    }
 
-    const customer = {
+    const authenticatedUser = {
       id: usuario.id,
       email: usuario.email,
       nome: usuario.nome,
-      role: 'customer',
+      role: usuario.perfil.tipoPerfil === 'customer' ? 'customer' : 'admin',
+      profileCode: usuario.perfil.codigo,
+      accountType: usuario.perfil.tipoPerfil,
     };
-    setSession(res, customer);
-    return res.json(customer);
+    setSession(res, authenticatedUser);
+    return res.json(authenticatedUser);
   } catch (error) {
     return tratarErro(res, error);
   }
