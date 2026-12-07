@@ -10,8 +10,8 @@ info:
     - Datas sem fuso são interpretadas em horário de Brasília.
     - Erros sempre no formato `{ "error": "mensagem" }`.
 servers:
-  - url: http://localhost:3333
-    description: Local / Docker
+  - url: /
+    description: URL atual da API
 
 tags:
   - name: Saúde
