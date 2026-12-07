@@ -1,8 +1,17 @@
 const accountLinks = document.querySelectorAll('[data-account-link]');
 
 function updateAccountLinks(user) {
+  const isCustomer = user?.accountType === 'customer' || user?.role === 'customer';
+  const isStaff = user?.accountType === 'staff' || user?.role === 'admin';
+  const href = isStaff ? '/admin-profile.html' : '/perfil.html';
+
   for (const link of accountLinks) {
-    link.textContent = user?.role === 'customer' ? 'Minha conta' : 'Entrar';
+    link.href = href;
+    link.textContent = isCustomer ? 'Minha conta' : isStaff ? 'Perfil admin' : 'Entrar';
+    const isCurrent = window.location.pathname === href;
+    link.classList.toggle('is-current', isCurrent);
+    if (isCurrent) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   }
 }
 
