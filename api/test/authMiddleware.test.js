@@ -68,6 +68,24 @@ test('protected API operations require an explicit profile permission', async ()
   assert.equal((await authorize({ method: 'POST', path: '/produtos' })).response.statusCode, 401);
 });
 
+test('permission lookup receives the authenticated user id for individual permissions', async () => {
+  const customer = { id: 21, role: 'customer', accountType: 'customer', profileCode: 'customer' };
+  let lookup;
+  const result = await authorize({
+    method: 'POST',
+    path: '/itens-salvos',
+    auth: customer,
+    programs: [program('POST', '/itens-salvos')],
+    loadPrograms: async (profileCode, userId) => {
+      lookup = { profileCode, userId };
+      return [program('POST', '/itens-salvos')];
+    },
+  });
+
+  assert.equal(result.continued, true);
+  assert.deepEqual(lookup, { profileCode: 'customer', userId: 21 });
+});
+
 test('route parameters match templates without granting other methods', async () => {
   const customer = { id: 12, role: 'customer', accountType: 'customer', profileCode: 'customer' };
   const programs = [program('GET', '/usuarios/{id}')];

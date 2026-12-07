@@ -8,6 +8,12 @@ const Usuario = sequelize.define('Usuario', {
   senhaHash: { type: DataTypes.STRING(255), allowNull: false },
   telefone: { type: DataTypes.STRING(20) },
   perfilId: { type: DataTypes.INTEGER, allowNull: false },
+  permissoesPersonalizadas: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+    field: 'permissoes_personalizadas',
+  },
 }, {
   tableName: 'usuarios',
   timestamps: true,
@@ -16,7 +22,7 @@ const Usuario = sequelize.define('Usuario', {
 });
 
 Usuario.prototype.toJSON = function () {
-  const { senhaHash, perfilId, ...dados } = this.get();
+  const { senhaHash, perfilId, permissoesPersonalizadas, ...dados } = this.get();
   return dados;
 };
 

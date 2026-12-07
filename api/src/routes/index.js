@@ -10,6 +10,7 @@ import trocaRoute from './trocaRoute.js';
 import alertaRoute from './alertaRoute.js';
 import itemSalvoRoute from './itemSalvoRoute.js';
 import imagemProdutoRoute from './imagemProdutoRoute.js';
+import adminUsuarioRoute from './adminUsuarioRoute.js';
 
 export default (app) => {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
@@ -26,4 +27,5 @@ export default (app) => {
   alertaRoute(app);
   itemSalvoRoute(app);
   imagemProdutoRoute(app);
+  adminUsuarioRoute(app);
 };

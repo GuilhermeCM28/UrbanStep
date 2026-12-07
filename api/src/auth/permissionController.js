@@ -6,7 +6,7 @@ const listarDoUsuarioAtual = async (req, res) => {
 
   try {
     const profileCode = req.auth.profileCode ?? req.auth.role;
-    const programas = await listarProgramasDoPerfil(profileCode);
+    const programas = await listarProgramasDoPerfil(profileCode, req.auth.id);
     return res.json(programas);
   } catch (error) {
     return tratarErro(res, error);

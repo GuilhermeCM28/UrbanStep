@@ -1,9 +1,15 @@
 import bcrypt from 'bcryptjs';
-import { Perfil, Usuario } from '../models/index.js';
+import { sequelize } from '../config/database.js';
+import { Perfil, Programa, ProgramaPerfil, Usuario, UsuarioPrograma } from '../models/index.js';
 import { criarCrudController, faltando, pegarCampos } from '../utils/crudController.js';
 import { tratarErro } from '../utils/tratarErro.js';
 
 const CAMPOS = ['nome', 'email', 'telefone'];
+const REQUIRED_CUSTOMER_PERMISSIONS = [
+  'backend:GET:/auth/me',
+  'backend:GET:/auth/permissions',
+  'backend:POST:/auth/logout',
+];
 
 const crud = criarCrudController(Usuario, {
   campos: CAMPOS,
@@ -28,11 +34,29 @@ const criar = async (req, res) => {
       return res.status(503).json({ error: 'O perfil de cliente não está configurado' });
     }
 
+    const permissoesPadrao = await ProgramaPerfil.findAll({
+      where: { perfilId: perfilCliente.id },
+      attributes: ['programaId'],
+      include: [{ model: Programa, as: 'programa', attributes: ['codigo'] }],
+    });
+    const codigosPadrao = new Set(permissoesPadrao.map((permissao) => permissao.programa?.codigo));
+    if (REQUIRED_CUSTOMER_PERMISSIONS.some((codigo) => !codigosPadrao.has(codigo))) {
+      return res.status(503).json({ error: 'As permissões padrão para contas de cliente não estão configuradas' });
+    }
+
     const senhaHash = await bcrypt.hash(req.body.senha, 10);
-    const usuario = await Usuario.create({
-      ...pegarCampos(req.body, CAMPOS),
-      senhaHash,
-      perfilId: perfilCliente.id,
+    const usuario = await sequelize.transaction(async (transaction) => {
+      const novaConta = await Usuario.create({
+        ...pegarCampos(req.body, CAMPOS),
+        senhaHash,
+        perfilId: perfilCliente.id,
+        permissoesPersonalizadas: true,
+      }, { transaction });
+      await UsuarioPrograma.bulkCreate(permissoesPadrao.map((permissao) => ({
+        usuarioId: novaConta.id,
+        programaId: permissao.programaId,
+      })), { transaction });
+      return novaConta;
     });
     return res.status(201).json(usuario);
   } catch (error) {

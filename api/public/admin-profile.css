@@ -27,6 +27,24 @@
 .permission-route { color: #485344; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; text-align: right; overflow-wrap: anywhere; }
 .profile-message { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
 .profile-login-note { margin: 18px 0; }
+.user-selector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; max-width: 560px; margin-top: 20px; }
+.user-selector label { margin: 0; color: var(--muted); font-size: 11px; }
+.selected-user { display: grid; gap: 4px; margin-top: 16px; padding: 13px; border: 1px solid var(--line); background: #fcfcfa; }
+.selected-user strong { font-size: 13px; }
+.selected-user span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.permissions-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 22px; }
+.permissions-heading h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.permissions-heading p { margin: 0; color: var(--muted); font-size: 10px; }
+.permission-option { display: grid; grid-template-columns: 17px minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 13px; border-top: 1px solid var(--line); cursor: pointer; }
+.permission-option input { width: 15px; min-height: 15px; margin: 2px 0 0; accent-color: var(--green); }
+.permission-option input:disabled { cursor: not-allowed; }
+.permission-copy { display: grid; gap: 4px; min-width: 0; }
+.permission-copy strong { font-size: 12px; font-weight: 600; }
+.permission-copy small { color: var(--muted); font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.permission-copy .permission-route { color: #485344; }
+.permission-actions { display: grid; justify-items: start; gap: 4px; margin-top: 16px; }
+.permission-actions .button { min-width: 175px; }
+.permission-actions .profile-message { min-height: 18px; margin: 4px 0; }
 [hidden] { display: none !important; }
 
 @media (max-width: 640px) {
@@ -38,4 +56,5 @@
   .profile-card { padding: 18px; }
   .permission-item { grid-template-columns: 1fr; gap: 6px; }
   .permission-route { text-align: left; }
+  .permissions-heading { align-items: flex-start; flex-direction: column; }
 }

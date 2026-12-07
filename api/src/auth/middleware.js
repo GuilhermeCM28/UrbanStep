@@ -67,7 +67,7 @@ export const createAuthorizeApiRequest = (loadPrograms = listarProgramasDoPerfil
 
   try {
     const profileCode = req.auth.profileCode ?? req.auth.role;
-    const programs = await loadPrograms(profileCode);
+    const programs = await loadPrograms(profileCode, req.auth.id);
     const allowed = programs.some((program) => (
       program.tipo === 'backend'
       && program.metodo === method

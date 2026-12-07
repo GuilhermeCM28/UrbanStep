@@ -86,7 +86,7 @@ paths:
   /auth/permissions:
     get:
       tags: [Autenticação]
-      summary: Lista os programas autorizados ao perfil da sessão
+      summary: Lista os programas autorizados à conta autenticada
       responses:
         '200':
           description: Permissões associadas ao perfil
@@ -103,6 +103,63 @@ paths:
       security: []
       responses:
         '204': { description: Sessão encerrada; cookie removido }
+
+  /admin/users:
+    get:
+      tags: [Usuários]
+      summary: Lista usuários clientes e permissões individuais
+      responses:
+        '200':
+          description: Usuários e catálogo de permissões disponíveis para clientes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  availablePrograms:
+                    type: array
+                    items: { $ref: '#/components/schemas/ProgramaPermissao' }
+                  requiredProgramCodes:
+                    type: array
+                    items: { type: string }
+                  users:
+                    type: array
+                    items: { $ref: '#/components/schemas/UsuarioPermissoes' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '403': { description: Acesso exclusivo ao administrador principal }
+  /admin/users/{id}/permissions:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Usuários]
+      summary: Define permissões individuais de um usuário cliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [programCodes]
+              properties:
+                programCodes:
+                  type: array
+                  uniqueItems: true
+                  items: { type: string }
+      responses:
+        '200':
+          description: Permissões individuais atualizadas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: integer }
+                  programCodes:
+                    type: array
+                    items: { type: string }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401': { $ref: '#/components/responses/NaoAutorizado' }
+        '403': { description: Acesso exclusivo ao administrador principal }
+        '404': { $ref: '#/components/responses/NaoEncontrado' }
 
   /health:
     get:
@@ -1176,6 +1233,7 @@ components:
     ProgramaPermissao:
       type: object
       properties:
+        id: { type: integer }
         codigo: { type: string, example: 'backend:POST:/produtos' }
         nomePrograma: { type: string }
         urlPrograma: { type: string, example: '/produtos/{id}' }
@@ -1183,6 +1241,17 @@ components:
         tipo: { type: string, enum: [frontend, backend] }
         modulo: { type: string }
         descricao: { type: string, nullable: true }
+    UsuarioPermissoes:
+      type: object
+      properties:
+        id: { type: integer }
+        nome: { type: string }
+        email: { type: string, format: email }
+        profileCode: { type: string }
+        profileName: { type: string }
+        programs:
+          type: array
+          items: { $ref: '#/components/schemas/ProgramaPermissao' }
 
     StatusPedido:
       type: string

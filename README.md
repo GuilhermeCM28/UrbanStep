@@ -11,8 +11,9 @@ Loja de tênis com API REST em Node.js/Express e banco PostgreSQL. O frontend da
 O catálogo, as marcas, as categorias e o estoque são carregados pela API. A finalização cria um cadastro e registra um pedido; o backend atual não processa pagamentos.
 A página pública `/drops.html` lista automaticamente os drops cadastrados pela administração.
 O perfil de cliente fica em `/perfil.html` e reúne itens salvos, pedidos e reservas de drops.
-O perfil administrativo fica em `/admin-profile.html` e mostra os dados da sessão e as permissões efetivas do perfil, em modo somente leitura; o login continua usando `ADMIN_EMAIL` e `ADMIN_PASSWORD`.
-As permissões ficam nas tabelas `perfis`, `programas` e `programa_perfil`; o backend verifica perfil, rota e método HTTP em cada operação protegida. Para ajustar uma permissão, altere a associação em `programa_perfil`.
+O perfil administrativo fica em `/admin-profile.html` e permite consultar usuários clientes e ajustar individualmente as permissões de cada conta; o login continua usando `ADMIN_EMAIL` e `ADMIN_PASSWORD`.
+As permissões padrão ficam nas tabelas `perfis`, `programas` e `programa_perfil`. A tabela `usuario_programa` registra as permissões específicas de cada usuário; permissões iniciais são copiadas do perfil no cadastro e podem ser alteradas pelo administrador.
+Para alterar o acesso de uma conta individualmente, use `/admin-profile.html`; não altere `programa_perfil`, pois essa tabela define apenas as permissões padrão do perfil.
 Para criar um perfil e conceder operações, cadastre o perfil com `tipo_perfil` `staff` ou `customer` e associe os programas desejados:
 
 ```sql
@@ -37,8 +38,8 @@ fica em `http://localhost:3333/admin.html`; operações administrativas exigem a
 
 ## Publicar na Vercel com Supabase
 
-1. Crie um projeto PostgreSQL no Supabase e, no SQL Editor, execute `banco/init/urbanstep.sql` e depois `banco/migrations/20261207_create_program_permissions.sql` em um banco novo. O script de inicialização apaga tabelas existentes antes de recriá-las.
-   Para um banco já existente, aplique `banco/migrations/20261207_create_itens_salvos.sql`, `banco/migrations/20261207_add_produto_imagem_url.sql` e `banco/migrations/20261207_create_program_permissions.sql` no SQL Editor.
+1. Crie um projeto PostgreSQL no Supabase e, no SQL Editor, execute `banco/init/urbanstep.sql`, `banco/migrations/20261207_create_program_permissions.sql` e `banco/migrations/20261207_create_user_program_permissions.sql` em um banco novo. O script de inicialização apaga tabelas existentes antes de recriá-las.
+   Para um banco já existente, aplique `banco/migrations/20261207_create_itens_salvos.sql`, `banco/migrations/20261207_add_produto_imagem_url.sql`, `banco/migrations/20261207_create_program_permissions.sql` (se ainda não aplicada) e `banco/migrations/20261207_create_user_program_permissions.sql` no SQL Editor. A nova migração copia as permissões atuais dos perfis para cada usuário e mantém os dados existentes.
 2. Importe este repositório na Vercel e defina **Root Directory** como `api`. O Express será publicado como uma Vercel Function; os arquivos em `api/public` serão servidos pela CDN.
 3. Nas variáveis de ambiente da Vercel, configure:
    - `DATABASE_URL`: string **Transaction pooler** do Supabase, obtida em **Connect**. Mantenha-a como segredo; não a coloque no repositório.

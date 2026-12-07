@@ -7,8 +7,8 @@
     <meta name="description" content="Perfil administrativo e permissões da UrbanStep.">
     <title>Perfil administrativo — UrbanStep</title>
     <link rel="stylesheet" href="/admin.css?v=3fcbff4">
-    <link rel="stylesheet" href="/admin-profile.css?v=1">
-    <script src="/admin-profile.js?v=1" defer></script>
+    <link rel="stylesheet" href="/admin-profile.css?v=2">
+    <script src="/admin-profile.js?v=2" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -55,14 +55,35 @@
         <section class="profile-card" aria-labelledby="permissions-title">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">ACESSO EFETIVO</p>
-              <h2 id="permissions-title">Permissões deste perfil</h2>
+              <p class="eyebrow">CONTAS DE CLIENTE</p>
+              <h2 id="permissions-title">Usuários e permissões</h2>
             </div>
-            <span class="permission-count" id="permission-count"></span>
+            <span class="permission-count" id="user-count"></span>
           </div>
-          <p class="profile-note">A lista é somente para consulta. As permissões são definidas no banco pelas tabelas <code>perfis</code>, <code>programas</code> e <code>programa_perfil</code>.</p>
-          <p id="permissions-message" class="profile-message" role="status"></p>
-          <div id="permission-groups" class="permission-groups"></div>
+          <p class="profile-note">Selecione uma conta para consultar e ajustar suas permissões individualmente. As opções disponíveis são as permissões previstas para o perfil de cliente.</p>
+          <div class="user-selector">
+            <label for="user-select">Usuário</label>
+            <select id="user-select">
+              <option value="">Carregando usuários…</option>
+            </select>
+          </div>
+          <div id="selected-user" class="selected-user" hidden>
+            <strong id="selected-user-name"></strong>
+            <span id="selected-user-email"></span>
+            <span id="selected-user-profile"></span>
+          </div>
+          <form id="user-permissions-form" hidden>
+            <div class="permissions-heading">
+              <h3>Permissões atribuídas</h3>
+              <p>As permissões de sessão são obrigatórias e não podem ser removidas.</p>
+            </div>
+            <div id="permission-groups" class="permission-groups"></div>
+            <div class="permission-actions">
+              <button type="submit" class="button button-dark" id="save-permissions">Salvar permissões</button>
+              <p id="permissions-message" class="profile-message" role="status"></p>
+            </div>
+          </form>
+          <p id="users-message" class="profile-message" role="status"></p>
         </section>
 
         <aside class="profile-note profile-login-note">
