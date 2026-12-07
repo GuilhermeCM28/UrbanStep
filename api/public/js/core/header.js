@@ -1,41 +1,66 @@
-const accountLinks = document.querySelectorAll('[data-account-link]');
-const adminProfileLinks = document.querySelectorAll('[data-admin-profile-link]');
+// Cabeçalho comum das páginas da loja. Ajusta os links conforme o perfil logado:
+// visitante -> "Entrar"; cliente -> "Minha conta"; equipe -> botão "Administração".
+import {
+  GUEST_SESSION,
+  canOpenAdmin,
+  loadSession,
+  loginUrl,
+  logout,
+} from './auth.js';
 
-function updateAccountLinks(user) {
-  const isCustomer = user?.accountType === 'customer' || user?.role === 'customer';
-  const isStaff = user?.accountType === 'staff' || user?.role === 'admin';
+function markCurrent(link, isCurrent) {
+  link.classList.toggle('is-current', isCurrent);
+  if (isCurrent) link.setAttribute('aria-current', 'page');
+  else link.removeAttribute('aria-current');
+}
 
-  for (const link of accountLinks) {
-    link.href = '/perfil.html';
-    link.textContent = isCustomer ? 'Minha conta' : 'Entrar';
-    link.hidden = isStaff;
-    const isCurrent = !isStaff && window.location.pathname === '/perfil.html';
-    link.classList.toggle('is-current', isCurrent);
-    if (isCurrent) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+export function renderNav(session, { root = document, location = window.location } = {}) {
+  const path = `${location.pathname}${location.search ?? ''}${location.hash ?? ''}`;
+
+  for (const link of root.querySelectorAll('[data-account-link]')) {
+    if (session.customer) {
+      link.href = '/perfil.html';
+      link.textContent = 'Minha conta';
+    } else {
+      link.href = loginUrl(path);
+      link.textContent = 'Entrar';
+    }
+    link.hidden = session.staff;
+    markCurrent(link, !session.staff && ['/perfil.html', '/login.html'].includes(location.pathname));
   }
 
-  for (const link of adminProfileLinks) {
-    link.href = '/admin-profile.html';
-    link.textContent = 'Perfil admin';
-    link.hidden = !isStaff;
-    const isCurrent = isStaff && window.location.pathname === '/admin-profile.html';
-    link.classList.toggle('is-current', isCurrent);
-    if (isCurrent) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+  for (const link of root.querySelectorAll('[data-admin-link]')) {
+    link.href = '/admin.html';
+    link.hidden = !canOpenAdmin(session);
+  }
+
+  for (const button of root.querySelectorAll('[data-logout]')) {
+    button.hidden = !session.authenticated;
   }
 }
 
-window.setAccountNavUser = updateAccountLinks;
-
-window.accountSessionPromise = fetch('/auth/me').then(async (response) => {
-  if (response.status === 401) return null;
-  if (!response.ok) {
-    const error = new Error(`Não foi possível consultar a sessão (${response.status}).`);
-    error.status = response.status;
-    throw error;
+function bindLogout(root) {
+  for (const button of root.querySelectorAll('[data-logout]')) {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await logout();
+      } catch {
+        button.disabled = false;
+      }
+    });
   }
-  return response.json();
-});
+}
 
-window.accountSessionPromise.then(updateAccountLinks).catch(() => updateAccountLinks(null));
+// Carrega a sessão, atualiza o cabeçalho e devolve a sessão para a página.
+export async function initHeader() {
+  bindLogout(document);
+  let session = GUEST_SESSION;
+  try {
+    session = await loadSession();
+  } catch (error) {
+    console.error('Não foi possível consultar a sessão:', error);
+  }
+  renderNav(session);
+  return session;
+}

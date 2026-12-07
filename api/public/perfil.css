@@ -1,7 +1,7 @@
 .account-main { min-height: calc(100vh - 160px); padding-bottom: 70px; }
 .account-intro { padding: 52px 0 34px; }
 .account-intro h1 { margin-bottom: 8px; }
-.account-auth, .account-admin-notice, .account-profile {
+.account-auth, .account-profile {
   max-width: 760px;
   margin: 0 auto;
   padding: 25px;
@@ -35,8 +35,8 @@
 .account-form .button { margin-top: 8px; }
 .account-message { min-height: 17px; margin: 2px 0 0; color: #a53d2a; font-size: 11px; line-height: 1.5; }
 .account-message:empty { display: none; }
-.account-admin-notice { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.account-admin-notice p { margin: 0; }
+.account-notice { margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+.account-status { max-width: 760px; margin: 0 auto; color: var(--muted); font-size: 13px; }
 .account-profile { padding: 0; border: 0; background: transparent; }
 .account-profile-heading { align-items: center; padding: 21px 0 25px; border-bottom: 1px solid var(--line); }
 .account-email { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
@@ -64,5 +64,4 @@
   .account-profile-heading { align-items: start; }
   .account-list-section { padding: 18px; }
   .account-item { align-items: start; }
-  .account-admin-notice { align-items: start; flex-direction: column; }
 }

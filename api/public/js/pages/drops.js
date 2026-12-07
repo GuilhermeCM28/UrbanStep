@@ -1,3 +1,10 @@
+// Página de drops: lista os lançamentos, permite reserva para clientes e
+// cadastro de drops para perfis da equipe com permissão.
+import { api } from '../core/http.js';
+import { GUEST_SESSION, PERMISSIONS, redirectToLogin } from '../core/auth.js';
+import { initHeader } from '../core/header.js';
+import { createElement } from '../core/dom.js';
+
 const elements = {
   grid: document.querySelector('#drops-grid'),
   message: document.querySelector('#drops-message'),
@@ -17,8 +24,7 @@ const elements = {
 };
 
 const state = {
-  user: null,
-  permissions: new Set(),
+  session: GUEST_SESSION,
   drops: [],
   reservedDropIds: new Set(),
   activeDrop: null,
@@ -31,33 +37,6 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 });
 
 let loading = false;
-
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  if (!response.ok) {
-    let message = `Não foi possível concluir a solicitação (${response.status}).`;
-    try {
-      const body = await response.json();
-      if (body.error) message = body.error;
-    } catch {
-      // Use a mensagem HTTP quando a resposta não contém JSON.
-    }
-    const error = new Error(message);
-    error.status = response.status;
-    throw error;
-  }
-  return response.status === 204 ? null : response.json();
-}
-
-function createElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
 
 function formatDate(value) {
   const date = parseDropDate(value);
@@ -151,10 +130,10 @@ function renderDrop(drop, index, now) {
     ? 'Você já reservou'
     : status.label !== 'Reservas abertas'
       ? status.label
-      : state.user?.role === 'customer' ? 'Reservar' : 'Entrar para reservar';
+      : reserveActionLabel();
   const reserve = createElement('button', 'button button-dark drop-reserve', reserveLabel);
   reserve.type = 'button';
-  reserve.disabled = alreadyReserved || status.label !== 'Reservas abertas';
+  reserve.disabled = alreadyReserved || status.label !== 'Reservas abertas' || state.session.staff;
   reserve.addEventListener('click', () => beginReservation(drop));
   card.append(reserve);
   return card;
@@ -210,15 +189,19 @@ async function loadDrops() {
   }
 }
 
+function reserveActionLabel() {
+  if (state.session.customer) return 'Reservar';
+  return state.session.staff ? 'Reservas para clientes' : 'Entrar para reservar';
+}
+
 function goToLogin(dropId, size) {
   const params = new URLSearchParams({ reservar: String(dropId) });
   if (size) params.set('tamanho', String(size));
-  const returnTo = `/drops.html?${params}`;
-  window.location.href = `/perfil.html?returnTo=${encodeURIComponent(returnTo)}`;
+  redirectToLogin(`/drops.html?${params}`);
 }
 
 async function beginReservation(drop) {
-  if (state.user?.role !== 'customer') {
+  if (!state.session.customer) {
     goToLogin(drop.id, new URLSearchParams(window.location.search).get('tamanho'));
     return;
   }
@@ -278,7 +261,7 @@ async function submitReservation() {
       method: 'POST',
       body: JSON.stringify({
         dropId: state.activeDrop.id,
-        usuarioId: state.user.id,
+        usuarioId: state.session.user.id,
         tamanho: Number(elements.reservationSize.value),
       }),
     });
@@ -300,7 +283,7 @@ async function submitReservation() {
 }
 
 async function openDropForm() {
-  if (!state.permissions.has('frontend:drops.create')) return;
+  if (!state.session.can(PERMISSIONS.createDrop)) return;
   elements.adminDropMessage.textContent = 'Carregando tênis…';
   elements.adminDropMessage.classList.remove('is-error');
   elements.adminDropProduct.replaceChildren(new Option('Selecione um tênis', ''));
@@ -364,15 +347,9 @@ async function submitDrop(event) {
 }
 
 async function initialize() {
-  let user;
-  try {
-    user = await (window.accountSessionPromise ?? api('/auth/me'));
-  } catch (error) {
-    if (error.status !== 401) elements.message.textContent = error.message;
-  }
+  state.session = await initHeader();
 
-  if (user?.role === 'customer') {
-    state.user = user;
+  if (state.session.customer) {
     try {
       const reservations = await api('/reservas');
       state.reservedDropIds = new Set(reservations
@@ -382,18 +359,14 @@ async function initialize() {
       if (error.status !== 401) elements.message.textContent = error.message;
     }
   }
-
-  if (user) {
-    try {
-      const programs = await api('/auth/permissions');
-      state.permissions = new Set(programs.map((program) => program.codigo));
-      elements.adminDropActions.hidden = !state.permissions.has('frontend:drops.create');
-    } catch (error) {
-      elements.message.textContent = error.message;
-    }
-  }
+  elements.adminDropActions.hidden = !state.session.can(PERMISSIONS.createDrop);
 
   await loadDrops();
+  if (new URLSearchParams(window.location.search).get('acao') === 'cadastrar-drop') {
+    window.history.replaceState(null, '', '/drops.html');
+    await openDropForm();
+    return;
+  }
   const requestedDropId = Number(new URLSearchParams(window.location.search).get('reservar'));
   if (!Number.isInteger(requestedDropId) || requestedDropId < 1) return;
   const drop = state.drops.find((item) => Number(item.id) === requestedDropId);

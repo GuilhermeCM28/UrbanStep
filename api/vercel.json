@@ -4,5 +4,9 @@
     "index.js": {
       "includeFiles": "src/docs/swagger.yaml"
     }
-  }
+  },
+  "redirects": [
+    { "source": "/admin-profile.html", "destination": "/admin.html#usuarios", "permanent": true },
+    { "source": "/admin-profiles.html", "destination": "/admin.html#perfis", "permanent": true }
+  ]
 }

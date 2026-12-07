@@ -6,10 +6,9 @@
     <meta name="theme-color" content="#f6f5f2">
     <meta name="description" content="Acesse sua conta e acompanhe seus pedidos, reservas e itens salvos.">
     <title>Minha conta — UrbanStep</title>
-    <link rel="stylesheet" href="/styles.css?v=account-20261207">
-    <link rel="stylesheet" href="/perfil.css?v=saved-product-20261207">
-    <script src="/account-nav.js?v=admin-profile-nav-20261207" defer></script>
-    <script src="/perfil.js?v=saved-product-20261207" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=unified-login-1">
+    <link rel="stylesheet" href="/perfil.css?v=unified-login-1">
+    <script type="module" src="/js/pages/account.js?v=unified-login-1"></script>
   </head>
   <body>
     <header class="site-header">
@@ -17,8 +16,9 @@
       <nav class="main-nav" aria-label="Navegação principal">
         <a class="nav-link" href="/#catalogo">Tênis</a>
         <a class="nav-link" href="/drops.html">Drops</a>
-        <a class="nav-link is-current" data-account-link href="/perfil.html" aria-current="page">Entrar</a>
-        <a class="nav-link" data-admin-profile-link href="/admin-profile.html" hidden>Perfil admin</a>
+        <a class="nav-link" data-account-link href="/login.html">Entrar</a>
+        <a class="nav-admin" data-admin-link href="/admin.html" hidden>Administração</a>
+        <button class="nav-link nav-logout" data-logout type="button" hidden>Sair</button>
       </nav>
       <a class="account-home-link" href="/">Voltar à loja</a>
     </header>
@@ -30,47 +30,7 @@
         <p class="intro-copy">Acompanhe seus pedidos, reservas e produtos salvos.</p>
       </section>
 
-      <section class="account-auth" id="auth-panel" aria-labelledby="auth-title">
-        <div class="account-section-heading">
-          <div>
-            <p class="eyebrow">ACESSO DE CLIENTE</p>
-            <h2 id="auth-title">Entre na sua conta</h2>
-          </div>
-          <div class="account-mode-switch" role="group" aria-label="Ação da conta">
-            <button type="button" data-auth-mode="login" aria-pressed="true">Entrar</button>
-            <button type="button" data-auth-mode="register" aria-pressed="false">Criar conta</button>
-          </div>
-        </div>
-
-        <form class="account-form" id="login-form">
-          <label for="login-email">E-mail</label>
-          <input id="login-email" name="email" type="email" autocomplete="email" required>
-          <label for="login-password">Senha</label>
-          <input id="login-password" name="senha" type="password" autocomplete="current-password" required>
-          <p class="account-message" id="login-message" role="status"></p>
-          <button class="button button-dark" type="submit">Entrar</button>
-        </form>
-
-        <form class="account-form" id="register-form" hidden>
-          <label for="register-name">Nome</label>
-          <input id="register-name" name="nome" autocomplete="name" maxlength="100" required>
-          <label for="register-email">E-mail</label>
-          <input id="register-email" name="email" type="email" autocomplete="email" maxlength="150" required>
-          <label for="register-phone">Telefone <span>(opcional)</span></label>
-          <input id="register-phone" name="telefone" type="tel" autocomplete="tel" maxlength="20">
-          <label for="register-password">Senha</label>
-          <input id="register-password" name="senha" type="password" autocomplete="new-password" minlength="8" required>
-          <p class="account-message" id="register-message" role="status"></p>
-          <button class="button button-dark" type="submit">Criar conta</button>
-        </form>
-      </section>
-
-      <section class="account-admin-notice" id="admin-notice" hidden>
-        <p>Esta área é destinada a contas de cliente.</p>
-        <button class="button button-light" id="admin-logout-button" type="button">Sair da sessão administrativa</button>
-        <a class="button button-dark" href="/admin.html">Abrir painel administrativo</a>
-        <p class="account-message" id="admin-message" role="status"></p>
-      </section>
+      <p class="account-status" id="account-status" role="status">Carregando sua conta…</p>
 
       <section class="account-profile" id="profile-panel" hidden>
         <div class="account-profile-heading">
@@ -79,7 +39,6 @@
             <h2 id="profile-name"></h2>
             <p class="account-email" id="profile-email"></p>
           </div>
-          <button class="button button-light" id="logout-button" type="button">Sair</button>
         </div>
         <p class="account-message" id="profile-message" role="status"></p>
 
@@ -119,7 +78,6 @@
       <a class="wordmark wordmark-small" href="/">urban<span>step</span></a>
       <p>Feito para acompanhar você.</p>
       <a href="/drops.html" class="footer-link">Drops</a>
-      <a href="/admin.html" class="footer-link">Painel</a>
     </footer>
   </body>
 </html>

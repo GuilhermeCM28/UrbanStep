@@ -1,14 +1,21 @@
-const API_URL = window.location.protocol === 'file:' ? 'http://localhost:3333' : '';
+// Página inicial da loja: catálogo, sacola e checkout. As ações extras aparecem
+// conforme o perfil logado (cliente salva produtos; equipe cadastra tênis).
+import { api } from '../core/http.js';
+import { GUEST_SESSION, PERMISSIONS, redirectToLogin } from '../core/auth.js';
+import { initHeader } from '../core/header.js';
+import { createElement, money } from '../core/dom.js';
+
+const CART_STORAGE_KEY = 'urbanstep:cart';
+const CHECKOUT_RETURN_PATH = '/?sacola=1';
+
 const state = {
   products: [],
   stock: [],
   cart: [],
   selectedProduct: null,
   selectedSize: null,
-  currentUser: null,
-  permissions: new Set(),
+  session: GUEST_SESSION,
   savedProductIds: new Set(),
-  checkoutMode: 'register',
   toastTimer: null,
 };
 
@@ -32,44 +39,13 @@ const elements = {
   cartItems: document.querySelector('#cart-items'),
   cartEmpty: document.querySelector('#cart-empty'),
   cartSummary: document.querySelector('#cart-summary'),
-  checkoutForm: document.querySelector('#checkout-form'),
+  checkoutPanel: document.querySelector('#checkout-panel'),
+  checkoutTitle: document.querySelector('#checkout-title'),
+  checkoutCopy: document.querySelector('#checkout-copy'),
   checkoutMessage: document.querySelector('#checkout-message'),
-  registrationFields: document.querySelector('#registration-fields'),
-  checkoutCredentials: document.querySelector('#checkout-credentials'),
-  checkoutModeToggle: document.querySelector('#checkout-mode-toggle'),
+  submitOrder: document.querySelector('#submit-order'),
   toast: document.querySelector('#toast'),
 };
-
-const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-
-async function api(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-
-  if (!response.ok) {
-    let message = `Não foi possível concluir a solicitação (${response.status}).`;
-    try {
-      const body = await response.json();
-      if (body.error) message = body.error;
-    } catch {
-      // Mantém a mensagem HTTP quando a resposta não contém JSON.
-    }
-    const error = new Error(message);
-    error.status = response.status;
-    throw error;
-  }
-
-  return response.status === 204 ? null : response.json();
-}
-
-function createElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
 
 function productStock(productId) {
   return state.stock.filter((item) => Number(item.produtoId) === Number(productId));
@@ -344,20 +320,20 @@ function openProduct(product) {
 
 function updateSaveButton() {
   const button = document.querySelector('#save-product');
+  button.hidden = state.session.staff;
   const saved = state.savedProductIds.has(Number(state.selectedProduct?.id));
   button.textContent = saved ? 'Remover dos itens salvos' : 'Salvar produto';
   button.setAttribute('aria-pressed', String(saved));
 }
 
 function openLoginForSaving(productId) {
-  const returnTo = `/?salvar=${encodeURIComponent(productId)}`;
-  window.location.href = `/perfil.html?returnTo=${encodeURIComponent(returnTo)}`;
+  redirectToLogin(`/?salvar=${encodeURIComponent(productId)}`);
 }
 
 async function toggleSavedProduct() {
   const product = state.selectedProduct;
   if (!product) return;
-  if (!state.currentUser) {
+  if (!state.session.customer) {
     openLoginForSaving(product.id);
     return;
   }
@@ -442,8 +418,9 @@ function updateCart() {
   elements.cartItems.replaceChildren();
   elements.cartEmpty.hidden = quantity > 0;
   elements.cartSummary.hidden = quantity === 0;
-  elements.checkoutForm.hidden = true;
+  elements.checkoutPanel.hidden = true;
   document.querySelector('#cart-total').textContent = money.format(cartTotal());
+  persistCart();
 
   for (const [index, line] of state.cart.entries()) {
     const row = createElement('div', 'cart-line');
@@ -470,37 +447,76 @@ function showToast(message) {
   state.toastTimer = setTimeout(() => elements.toast.classList.remove('is-visible'), 2200);
 }
 
-async function createOrder(event) {
-  event.preventDefault();
-  elements.checkoutMessage.textContent = '';
-  const submitButton = document.querySelector('#submit-order');
-  submitButton.disabled = true;
-
+function persistCart() {
   try {
-    let session = state.currentUser;
-    if (!session) {
-      const customer = Object.fromEntries(new FormData(elements.checkoutForm));
-      if (state.checkoutMode === 'register') {
-        await api('/usuarios', {
-          method: 'POST',
-          body: JSON.stringify(customer),
-        });
-        setCheckoutMode('login');
-      }
+    const lines = state.cart.map((line) => ({
+      productId: line.product.id,
+      stockId: line.stock.id,
+      quantity: line.quantity,
+    }));
+    sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(lines));
+  } catch {
+    // Sem armazenamento disponível: a sacola continua funcionando apenas nesta página.
+  }
+}
 
-      session = await api('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: customer.email, senha: customer.senha }),
-      });
-      state.currentUser = session;
-      window.setAccountNavUser?.(session);
-      setCheckoutMode(state.checkoutMode);
-    }
+function restoreCart() {
+  let saved = [];
+  try {
+    saved = JSON.parse(sessionStorage.getItem(CART_STORAGE_KEY) ?? '[]');
+  } catch {
+    saved = [];
+  }
+  state.cart = (Array.isArray(saved) ? saved : []).map((line) => {
+    const product = state.products.find((item) => Number(item.id) === Number(line.productId));
+    const stock = state.stock.find((item) => Number(item.id) === Number(line.stockId));
+    if (!product || !stock) return null;
+    const quantity = Math.min(Number(line.quantity), Number(stock.quantidade));
+    return quantity > 0 ? { product, stock, quantity } : null;
+  }).filter(Boolean);
+  updateCart();
+}
 
+function renderCheckout() {
+  const { session } = state;
+  elements.checkoutMessage.textContent = '';
+  elements.submitOrder.hidden = false;
+  if (session.customer) {
+    elements.checkoutTitle.textContent = 'Confirmar pedido';
+    elements.checkoutCopy.textContent = `Pedido em nome de ${session.user.nome} (${session.user.email}).`;
+    elements.submitOrder.textContent = 'Confirmar pedido';
+  } else if (session.authenticated) {
+    elements.checkoutTitle.textContent = 'Conta da equipe';
+    elements.checkoutCopy.textContent = 'Pedidos são registrados por contas de cliente. Saia e entre com uma conta de cliente para comprar.';
+    elements.submitOrder.hidden = true;
+  } else {
+    elements.checkoutTitle.textContent = 'Entre para finalizar';
+    elements.checkoutCopy.textContent = 'Entre ou crie sua conta para registrar o pedido. Sua sacola fica guardada.';
+    elements.submitOrder.textContent = 'Entrar e finalizar';
+  }
+}
+
+function openCheckout() {
+  elements.cartSummary.hidden = true;
+  elements.checkoutPanel.hidden = false;
+  renderCheckout();
+  elements.submitOrder.focus();
+}
+
+async function createOrder() {
+  if (!state.session.authenticated) {
+    redirectToLogin(CHECKOUT_RETURN_PATH);
+    return;
+  }
+  if (!state.session.customer) return;
+
+  elements.checkoutMessage.textContent = '';
+  elements.submitOrder.disabled = true;
+  try {
     const order = await api('/pedidos', {
       method: 'POST',
       body: JSON.stringify({
-        usuarioId: session.id,
+        usuarioId: state.session.user.id,
         itens: state.cart.map((line) => ({ estoqueId: line.stock.id, quantidade: line.quantity })),
       }),
     });
@@ -510,62 +526,30 @@ async function createOrder(event) {
       line.stock.quantidade = Math.max(0, Number(line.stock.quantidade) - line.quantity);
     }
     state.cart = [];
-    elements.checkoutForm.reset();
     renderProducts();
     updateCart();
-    elements.checkoutForm.hidden = true;
     elements.cartSummary.hidden = true;
     elements.cartEmpty.hidden = true;
     document.querySelector('#order-confirmation').hidden = false;
   } catch (error) {
-    if (state.currentUser && error.status === 401) {
-      state.currentUser = null;
-      window.setAccountNavUser?.(null);
-      setCheckoutMode('login');
-      elements.checkoutMessage.textContent = 'Sua sessão expirou. Entre novamente para concluir o pedido.';
-    } else if (!state.currentUser && state.checkoutMode === 'register' && error.status === 409) {
-      setCheckoutMode('login');
-      elements.checkoutMessage.textContent = 'Este e-mail já possui cadastro. Entre para continuar.';
-    } else {
-      elements.checkoutMessage.textContent = error.message;
+    if (error.status === 401) {
+      redirectToLogin(CHECKOUT_RETURN_PATH);
+      return;
     }
+    elements.checkoutMessage.textContent = error.message;
   } finally {
-    submitButton.disabled = false;
+    elements.submitOrder.disabled = false;
   }
-}
-
-function setCheckoutMode(mode) {
-  state.checkoutMode = mode;
-  const registering = mode === 'register';
-  const loggedIn = state.currentUser?.role === 'customer';
-  elements.registrationFields.hidden = !registering || loggedIn;
-  for (const input of elements.registrationFields.querySelectorAll('input')) {
-    input.disabled = !registering || loggedIn;
-  }
-  elements.checkoutCredentials.hidden = loggedIn;
-  for (const input of elements.checkoutCredentials.querySelectorAll('input')) {
-    input.disabled = loggedIn;
-  }
-  elements.checkoutModeToggle.hidden = loggedIn;
-  document.querySelector('#checkout-title').textContent = loggedIn
-    ? 'Confirmar pedido'
-    : registering ? 'Seus dados' : 'Entre na sua conta';
-  document.querySelector('#checkout-copy').textContent = loggedIn
-    ? `Pedido em nome de ${state.currentUser.nome} (${state.currentUser.email}).`
-    : registering
-      ? 'Crie uma conta ou entre para registrar o pedido.'
-      : 'Acesse sua conta para concluir o pedido.';
-  document.querySelector('#customer-password').autocomplete = registering ? 'new-password' : 'current-password';
-  document.querySelector('#submit-order').textContent = loggedIn
-    ? 'Confirmar pedido'
-    : registering ? 'Criar conta e fazer pedido' : 'Entrar e fazer pedido';
-  elements.checkoutModeToggle.textContent = registering ? 'Já tenho cadastro' : 'Criar uma conta';
 }
 
 function resetCartDialog() {
   document.querySelector('#order-confirmation').hidden = true;
-  elements.checkoutForm.hidden = true;
+  elements.checkoutPanel.hidden = true;
   elements.checkoutMessage.textContent = '';
+}
+
+function openProductForm() {
+  if (state.session.can(PERMISSIONS.createProduct)) elements.adminProductDialog.showModal();
 }
 
 function bindEvents() {
@@ -597,28 +581,44 @@ function bindEvents() {
   });
   document.querySelector('#add-to-cart').addEventListener('click', addToCart);
   document.querySelector('#save-product').addEventListener('click', toggleSavedProduct);
-  document.querySelector('#start-checkout').addEventListener('click', () => {
-    elements.cartSummary.hidden = true;
-    elements.checkoutForm.hidden = false;
-    setCheckoutMode(state.checkoutMode);
-    document.querySelector(state.currentUser ? '#submit-order' : '#customer-name').focus();
-  });
-  elements.checkoutForm.addEventListener('submit', createOrder);
-  document.querySelector('#open-product-form').addEventListener('click', () => {
-    if (state.permissions.has('frontend:catalog.product.create')) elements.adminProductDialog.showModal();
-  });
+  document.querySelector('#start-checkout').addEventListener('click', openCheckout);
+  elements.submitOrder.addEventListener('click', createOrder);
+  document.querySelector('#open-product-form').addEventListener('click', openProductForm);
   document.querySelector('#close-product-form').addEventListener('click', () => elements.adminProductDialog.close());
   document.querySelector('#add-product-stock-row').addEventListener('click', addProductStockRow);
   elements.adminProductForm.addEventListener('submit', submitProduct);
-  elements.checkoutModeToggle.addEventListener('click', () => {
-    setCheckoutMode(state.checkoutMode === 'register' ? 'login' : 'register');
-    elements.checkoutMessage.textContent = '';
-  });
   elements.cartDialog.addEventListener('close', resetCartDialog);
+}
+
+async function handleRequestedAction(params) {
+  const savedProductId = Number(params.get('salvar'));
+  if (state.session.customer && Number.isInteger(savedProductId) && savedProductId > 0) {
+    const product = state.products.find((item) => Number(item.id) === savedProductId);
+    if (product && !state.savedProductIds.has(savedProductId)) {
+      state.selectedProduct = product;
+      await toggleSavedProduct();
+    }
+  }
+
+  const requestedProductId = Number(params.get('produto'));
+  if (Number.isInteger(requestedProductId) && requestedProductId > 0) {
+    const product = state.products.find((item) => Number(item.id) === requestedProductId);
+    if (product) openProduct(product);
+  }
+
+  if (params.has('sacola') && state.cart.length) {
+    elements.cartDialog.showModal();
+    openCheckout();
+  }
+
+  if (params.get('acao') === 'cadastrar-tenis') openProductForm();
+
+  if ([...params.keys()].length) window.history.replaceState(null, '', '/#catalogo');
 }
 
 async function initialize() {
   bindEvents();
+  const sessionPromise = initHeader();
   try {
     const [products, brands, categories, stock] = await Promise.all([
       api('/produtos'),
@@ -626,18 +626,11 @@ async function initialize() {
       api('/categorias'),
       api('/estoque'),
     ]);
-
     state.products = products;
     state.stock = stock;
-    let user;
-    try {
-      user = await (window.accountSessionPromise ?? api('/auth/me'));
-    } catch (error) {
-      if (error.status !== 401) showToast(error.message);
-    }
+    state.session = await sessionPromise;
 
-    if (user?.role === 'customer') {
-      state.currentUser = user;
+    if (state.session.customer) {
       try {
         const savedItems = await api('/itens-salvos');
         state.savedProductIds = new Set(savedItems.map((item) => Number(item.produtoId)));
@@ -646,16 +639,7 @@ async function initialize() {
       }
     }
 
-    if (user) {
-      try {
-        const programs = await api('/auth/permissions');
-        state.permissions = new Set(programs.map((program) => program.codigo));
-      } catch (error) {
-        showToast(error.message);
-      }
-    }
-
-    if (state.permissions.has('frontend:catalog.product.create')) {
+    if (state.session.can(PERMISSIONS.createProduct)) {
       elements.adminProductActions.hidden = false;
       populateProductFormOptions(brands, categories);
       addProductStockRow();
@@ -664,25 +648,8 @@ async function initialize() {
     populateFilters(brands, categories);
     showCatalogMessage('');
     renderProducts();
-
-    const savedProductId = Number(new URLSearchParams(window.location.search).get('salvar'));
-    if (state.currentUser && Number.isInteger(savedProductId) && savedProductId > 0) {
-      const product = state.products.find((item) => Number(item.id) === savedProductId);
-      if (product && !state.savedProductIds.has(savedProductId)) {
-        state.selectedProduct = product;
-        await toggleSavedProduct();
-      }
-      window.history.replaceState(null, '', '/#catalogo');
-    }
-
-    const requestedProductId = Number(new URLSearchParams(window.location.search).get('produto'));
-    if (Number.isInteger(requestedProductId) && requestedProductId > 0) {
-      const product = state.products.find((item) => Number(item.id) === requestedProductId);
-      if (product) {
-        openProduct(product);
-        window.history.replaceState(null, '', '/#catalogo');
-      }
-    }
+    restoreCart();
+    await handleRequestedAction(new URLSearchParams(window.location.search));
   } catch (error) {
     showCatalogMessage(`${error.message} Verifique se a API está em execução e tente recarregar a página.`, true);
   }

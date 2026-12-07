@@ -1,58 +1,6 @@
-const elements = {
-  loginPanel: document.querySelector('#login-panel'),
-  loginForm: document.querySelector('#login-form'),
-  loginMessage: document.querySelector('#login-message'),
-  workspace: document.querySelector('#workspace'),
-  adminName: document.querySelector('#admin-name'),
-  profileLink: document.querySelector('#admin-profile-link'),
-  logoutButton: document.querySelector('#logout-button'),
-  groups: document.querySelector('#operation-groups'),
-  workspaceMessage: document.querySelector('#workspace-message'),
-};
-
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  const text = await response.text();
-  let data = text;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    // Respostas não JSON permanecem visíveis como texto no painel.
-  }
-  if (!response.ok) {
-    const message = data && typeof data === 'object' && data.error
-      ? data.error
-      : `Falha na solicitação (${response.status}).`;
-    const error = new Error(message);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-
-function showLogin(message = '') {
-  elements.loginPanel.hidden = false;
-  elements.workspace.hidden = true;
-  elements.loginMessage.textContent = message;
-}
-
-async function enterWorkspace(user) {
-  const programs = await request('/auth/permissions');
-  const permissions = new Set(programs.map((program) => program.codigo));
-  if (!permissions.has('frontend:admin.panel')) {
-    throw new Error('Seu perfil não tem permissão para acessar esta área.');
-  }
-
-  elements.loginPanel.hidden = true;
-  elements.workspace.hidden = false;
-  elements.adminName.textContent = user.nome;
-  elements.profileLink.hidden = !permissions.has('frontend:admin.panel');
-  elements.loginMessage.textContent = '';
-  await loadOperations(permissions);
-}
+// Seção "Operações da API" da administração: gera formulários a partir do Swagger
+// (/docs.json), exibindo apenas as rotas permitidas para o perfil logado.
+import { api } from '../core/http.js';
 
 function resolveReference(value, spec, depth = 0) {
   if (!value || typeof value !== 'object' || depth > 12) return value ?? {};
@@ -340,7 +288,6 @@ function bodySchema(operation, spec) {
 function createOperationCard(path, method, operation, pathItem, spec) {
   const card = document.createElement('details');
   card.className = 'operation';
-  card.open = path === '/drops' && method === 'post';
   const summary = document.createElement('summary');
   summary.className = 'operation-summary';
   const methodBadge = document.createElement('span');
@@ -411,7 +358,7 @@ function createOperationCard(path, method, operation, pathItem, spec) {
       if (bodyEditor) {
         options.body = JSON.stringify(readSchemaValue(bodyEditor));
       }
-      const result = await request(url, options);
+      const result = await api(url, options);
       response.textContent = result === null ? '204 No Content' : JSON.stringify(result, null, 2);
     } catch (error) {
       response.textContent = error.message;
@@ -423,80 +370,71 @@ function createOperationCard(path, method, operation, pathItem, spec) {
   return card;
 }
 
-async function loadOperations(permissions) {
-  elements.groups.replaceChildren();
-  elements.workspaceMessage.textContent = 'Carregando operações…';
-  try {
-    const spec = await request('/docs.json');
-    const grouped = new Map();
-    for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
-      for (const [method, operation] of Object.entries(pathItem)) {
-        if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
-        const code = `backend:${method.toUpperCase()}:${path}`;
-        if (!permissions.has(code)) continue;
-        const tag = operation.tags?.[0] ?? 'Outros';
-        if (!grouped.has(tag)) grouped.set(tag, []);
-        grouped.get(tag).push({ path, pathItem, method, operation });
-      }
-    }
+// Rotas de sessão não fazem sentido como operações manuais do painel.
+const HIDDEN_PATHS = [/^\/auth\//];
 
+function collectOperations(spec, permissions) {
+  const grouped = new Map();
+  for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
+    if (HIDDEN_PATHS.some((pattern) => pattern.test(path))) continue;
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+      if (!permissions.has(`backend:${method.toUpperCase()}:${path}`)) continue;
+      const tag = operation.tags?.[0] ?? 'Outros';
+      if (!grouped.has(tag)) grouped.set(tag, []);
+      grouped.get(tag).push({ path, pathItem, method, operation });
+    }
+  }
+  return grouped;
+}
+
+function applyFilter(container, term) {
+  const query = term.trim().toLowerCase();
+  for (const group of container.querySelectorAll('.tag-group')) {
+    let visible = 0;
+    for (const card of group.querySelectorAll('.operation')) {
+      const matches = !query || card.dataset.search.includes(query);
+      card.hidden = !matches;
+      if (matches) visible += 1;
+    }
+    group.hidden = visible === 0;
+    if (query) group.open = visible > 0;
+  }
+}
+
+export async function mountOperations(section, session) {
+  const groupsContainer = section.querySelector('[data-operation-groups]');
+  const message = section.querySelector('[data-operations-message]');
+  const search = section.querySelector('[data-operations-search]');
+  message.textContent = 'Carregando operações…';
+
+  try {
+    const spec = await api('/docs.json');
+    const grouped = collectOperations(spec, session.permissions);
+    groupsContainer.replaceChildren();
     for (const [tag, operations] of grouped) {
       const group = document.createElement('details');
       group.className = 'tag-group';
-      group.open = tag === 'Drops';
       const summary = document.createElement('summary');
       summary.className = 'tag-summary';
       summary.textContent = `${tag} · ${operations.length}`;
       const content = document.createElement('div');
       content.className = 'tag-content';
       for (const item of operations) {
-        content.append(createOperationCard(item.path, item.method, item.operation, item.pathItem, spec));
+        const card = createOperationCard(item.path, item.method, item.operation, item.pathItem, spec);
+        card.dataset.search = `${item.method} ${item.path} ${item.operation.summary ?? ''} ${tag}`.toLowerCase();
+        content.append(card);
       }
       group.append(summary, content);
-      elements.groups.append(group);
+      groupsContainer.append(group);
     }
-    elements.workspaceMessage.textContent = grouped.size
-      ? `${grouped.size} grupos de operações carregados.`
+    message.textContent = grouped.size
+      ? `${grouped.size} grupos de operações disponíveis para o seu perfil.`
       : 'Este perfil ainda não tem operações de API permitidas.';
+    search.addEventListener('input', () => applyFilter(groupsContainer, search.value));
   } catch (error) {
-    elements.workspaceMessage.textContent = error.message;
+    message.textContent = error.message;
   }
+
+  return { hasUnsavedChanges: () => false };
 }
-
-elements.loginForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const button = elements.loginForm.querySelector('button');
-  button.disabled = true;
-  elements.loginMessage.textContent = '';
-  try {
-    const credentials = Object.fromEntries(new FormData(elements.loginForm));
-    const user = await request('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify(credentials),
-    });
-    await enterWorkspace(user);
-  } catch (error) {
-    showLogin(error.message);
-  } finally {
-    button.disabled = false;
-  }
-});
-
-elements.logoutButton.addEventListener('click', async () => {
-  try {
-    await request('/auth/logout', { method: 'POST' });
-    showLogin();
-  } catch (error) {
-    elements.workspaceMessage.textContent = error.message;
-  }
-});
-
-async function initialize() {
-  try {
-    await enterWorkspace(await request('/auth/me'));
-  } catch (error) {
-    showLogin(error.status === 401 ? '' : error.message);
-  }
-}
-
-initialize();

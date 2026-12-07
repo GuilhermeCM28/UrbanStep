@@ -59,9 +59,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .wordmark span { color: var(--accent); }
-.main-nav { display: flex; justify-self: center; gap: 24px; }
+.main-nav { display: flex; align-items: center; justify-self: center; gap: 24px; }
 .nav-link { color: var(--muted); font-size: 13px; }
 .nav-link.is-current { color: var(--ink); }
+.nav-logout { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; }
+.nav-logout:hover { color: var(--ink); }
+.nav-admin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nav-admin:hover { background: #41423e; }
 
 .cart-trigger {
   justify-self: end;
@@ -423,11 +438,6 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 .checkout-form { display: flex; flex-direction: column; gap: 8px; padding-top: 19px; border-top: 1px solid var(--line); }
 .checkout-heading h3 { margin-bottom: 4px; font-size: 18px; }
 .checkout-heading p { margin-bottom: 8px; color: var(--muted); font-size: 11px; }
-.checkout-form label { margin-top: 4px; font-size: 11px; font-weight: 600; }
-.checkout-form label span { color: var(--muted); font-weight: 400; }
-.checkout-form input { height: 38px; }
-#checkout-credentials { display: flex; flex-direction: column; gap: 8px; }
-.checkout-mode-toggle { align-self: flex-start; padding: 2px 0; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
 .form-message { margin: 2px 0; color: #a53d2a; font-size: 11px; line-height: 1.5; }
 .form-message:empty { display: none; }
 .order-confirmation { margin: auto 0; text-align: center; }
@@ -484,7 +494,8 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 @media (max-width: 620px) {
   .site-header { height: 62px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
   .main-nav { display: flex; gap: 8px; }
-  .nav-link { font-size: 10px; white-space: nowrap; }
+  .nav-link, .nav-logout { font-size: 10px; white-space: nowrap; }
+  .nav-admin { min-height: 26px; padding: 0 7px; font-size: 10px; }
   .wordmark { font-size: 19px; }
   .cart-trigger { gap: 6px; padding-left: 0; font-size: 11px; }
   main { padding-right: 20px; padding-left: 20px; }
@@ -524,7 +535,7 @@ dialog::backdrop { background: rgb(27 27 24 / 42%); }
 @media (max-width: 380px) {
   .site-header { padding-right: 12px; padding-left: 12px; gap: 6px; }
   .main-nav { gap: 6px; }
-  .nav-link { font-size: 9px; }
+  .nav-link, .nav-logout, .nav-admin { font-size: 9px; }
   .wordmark { font-size: 17px; }
   .cart-trigger { font-size: 10px; }
 }

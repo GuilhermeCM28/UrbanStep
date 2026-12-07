@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "node --watch --env-file=../.env src/localServer.js",
-    "start": "node src/localServer.js"
+    "start": "node src/localServer.js",
+    "test": "node --test test/*.test.js"
   },
   "license": "ISC",
   "dependencies": {

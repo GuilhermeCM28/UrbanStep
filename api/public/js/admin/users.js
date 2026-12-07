@@ -1,224 +1,127 @@
-const elements = {
-  loading: document.querySelector('#profile-loading'),
-  denied: document.querySelector('#profile-denied'),
-  error: document.querySelector('#profile-error'),
-  content: document.querySelector('#profile-content'),
-  name: document.querySelector('#profile-name'),
-  email: document.querySelector('#profile-email'),
-  badge: document.querySelector('#profile-badge'),
-  profileCode: document.querySelector('#profile-code'),
-  accountType: document.querySelector('#account-type'),
-  userCount: document.querySelector('#user-count'),
-  userSelect: document.querySelector('#user-select'),
-  selectedUser: document.querySelector('#selected-user'),
-  selectedUserName: document.querySelector('#selected-user-name'),
-  selectedUserEmail: document.querySelector('#selected-user-email'),
-  selectedUserProfile: document.querySelector('#selected-user-profile'),
-  form: document.querySelector('#user-permissions-form'),
-  permissionsMessage: document.querySelector('#permissions-message'),
-  usersMessage: document.querySelector('#users-message'),
-  groups: document.querySelector('#permission-groups'),
-  save: document.querySelector('#save-permissions'),
-  logout: document.querySelector('#logout-button'),
-};
+// Seção "Usuários" da administração: lista as contas e permite ajustar as
+// permissões individuais de clientes dentro do limite do perfil atribuído.
+import { api } from '../core/http.js';
+import { createElement } from '../core/dom.js';
+import { checkedCodes, renderPermissionPicker } from './permission-picker.js';
 
-let users = [];
-let availablePrograms = [];
-let requiredPermissionCodes = new Set();
-let activeUser = null;
-let hasUnsavedChanges = false;
+export async function mountUsers(section) {
+  const elements = {
+    count: section.querySelector('[data-users-count]'),
+    tableBody: section.querySelector('[data-users-table]'),
+    selected: section.querySelector('[data-selected-user]'),
+    selectedName: section.querySelector('[data-selected-user-name]'),
+    selectedEmail: section.querySelector('[data-selected-user-email]'),
+    selectedProfile: section.querySelector('[data-selected-user-profile]'),
+    form: section.querySelector('[data-user-permissions-form]'),
+    groups: section.querySelector('[data-user-permission-groups]'),
+    save: section.querySelector('[data-user-save]'),
+    formMessage: section.querySelector('[data-user-permissions-message]'),
+    message: section.querySelector('[data-users-message]'),
+  };
 
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  const text = await response.text();
-  let data;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!response.ok) {
-    const error = new Error(data?.error ?? `Falha na solicitação (${response.status}).`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
+  const state = {
+    users: [],
+    availablePrograms: [],
+    required: new Set(),
+    active: null,
+    dirty: false,
+  };
 
-function showDenied(message) {
-  elements.loading.hidden = true;
-  elements.content.hidden = true;
-  elements.denied.hidden = false;
-  elements.error.textContent = message;
-}
-
-function renderProgramGroups(programs, selectedCodes) {
-  const grouped = new Map();
-  for (const program of programs) {
-    const group = `${program.tipo === 'backend' ? 'API' : 'Interface'} · ${program.modulo || 'Outros'}`;
-    if (!grouped.has(group)) grouped.set(group, []);
-    grouped.get(group).push(program);
+  function markDirty() {
+    state.dirty = true;
+    elements.save.disabled = false;
+    elements.formMessage.textContent = 'Há alterações ainda não salvas.';
   }
 
-  elements.groups.replaceChildren();
-  let checkboxId = 0;
-  for (const [title, groupPrograms] of grouped) {
-    const section = document.createElement('section');
-    section.className = 'permission-group';
-    const heading = document.createElement('h3');
-    heading.textContent = `${title} · ${groupPrograms.length}`;
-    const list = document.createElement('div');
-    list.className = 'permission-list';
-
-    groupPrograms.sort((left, right) => left.nomePrograma.localeCompare(right.nomePrograma, 'pt-BR'));
-    for (const program of groupPrograms) {
-      const option = document.createElement('label');
-      option.className = 'permission-option';
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.id = `permission-${++checkboxId}`;
-      checkbox.value = program.codigo;
-      checkbox.checked = selectedCodes.has(program.codigo)
-        || requiredPermissionCodes.has(program.codigo);
-      checkbox.disabled = requiredPermissionCodes.has(program.codigo);
-      checkbox.addEventListener('change', () => {
-        hasUnsavedChanges = true;
-        elements.save.disabled = false;
-        elements.permissionsMessage.textContent = 'Há alterações ainda não salvas.';
-      });
-
-      const copy = document.createElement('span');
-      copy.className = 'permission-copy';
-      const name = document.createElement('strong');
-      name.textContent = program.nomePrograma;
-      const details = document.createElement('small');
-      details.textContent = program.descricao || program.codigo;
-      const route = document.createElement('small');
-      route.className = 'permission-route';
-      route.textContent = program.tipo === 'backend'
-        ? `${program.metodo} ${program.urlPrograma}`
-        : program.urlPrograma;
-      copy.append(name, details, route);
-      option.append(checkbox, copy);
-      list.append(option);
-    }
-
-    section.append(heading, list);
-    elements.groups.append(section);
-  }
-}
-
-function renderSelectedUser(user) {
-  activeUser = user;
-  elements.permissionsMessage.textContent = '';
-  elements.selectedUser.hidden = false;
-  elements.form.hidden = false;
-  elements.selectedUserName.textContent = user.nome;
-  elements.selectedUserEmail.textContent = user.email;
-  elements.selectedUserProfile.textContent = `Perfil: ${user.profileName} (${user.profileCode})`;
-  elements.save.disabled = true;
-  hasUnsavedChanges = false;
-
-  const selectedCodes = new Set(user.programs.map((program) => program.codigo));
-  renderProgramGroups(availablePrograms, selectedCodes);
-}
-
-function renderUsers(data) {
-  users = data.users;
-  availablePrograms = data.availablePrograms;
-  requiredPermissionCodes = new Set(data.requiredProgramCodes);
-  elements.userCount.textContent = `${users.length} usuários`;
-  elements.userSelect.replaceChildren();
-  elements.usersMessage.textContent = '';
-
-  if (!users.length) {
-    elements.userSelect.disabled = true;
-    elements.userSelect.append(new Option('Nenhum usuário cliente cadastrado', ''));
-    elements.usersMessage.textContent = 'As contas de cliente aparecerão aqui após o cadastro.';
-    return;
+  function selectUser(user) {
+    state.active = user;
+    state.dirty = false;
+    elements.selected.hidden = false;
+    elements.form.hidden = false;
+    elements.selectedName.textContent = user.nome;
+    elements.selectedEmail.textContent = user.email;
+    elements.selectedProfile.textContent = `Perfil: ${user.profileName} (${user.profileCode})`;
+    elements.save.disabled = true;
+    elements.formMessage.textContent = '';
+    renderPermissionPicker(elements.groups, state.availablePrograms, {
+      selected: new Set(user.programs.map((program) => program.codigo)),
+      required: state.required,
+      allowed: new Set(user.profileProgramCodes),
+      onChange: markDirty,
+    });
   }
 
-  elements.userSelect.disabled = false;
-  for (const user of users) {
-    elements.userSelect.append(new Option(`${user.nome} · ${user.email}`, String(user.id)));
-  }
-  renderSelectedUser(users[0]);
-}
-
-async function initialize() {
-  try {
-    const user = await request('/auth/me');
-    const programs = await request('/auth/permissions');
-    const permissionCodes = new Set(programs.map((program) => program.codigo));
-    if (user.accountType !== 'staff'
-      || !permissionCodes.has('frontend:admin.panel')
-      || !permissionCodes.has('frontend:admin.users')) {
-      showDenied('A sessão atual não tem permissão para gerenciar usuários.');
+  function renderRows() {
+    elements.tableBody.replaceChildren();
+    if (!state.users.length) {
+      const row = createElement('tr');
+      const cell = createElement('td', '', 'Nenhum usuário cadastrado.');
+      cell.colSpan = 4;
+      row.append(cell);
+      elements.tableBody.append(row);
       return;
     }
 
-    elements.name.textContent = user.nome;
-    elements.email.textContent = user.email;
-    elements.profileCode.textContent = user.profileCode ?? user.role;
-    elements.accountType.textContent = 'Equipe (staff)';
-    elements.badge.textContent = user.profileCode === 'admin' ? 'Administrador' : 'Equipe';
-
-    const userPermissions = await request('/admin/users');
-    renderUsers(userPermissions);
-    elements.loading.hidden = true;
-    elements.content.hidden = false;
-  } catch (error) {
-    showDenied(error.status === 401
-      ? 'Entre pelo painel administrativo para gerenciar usuários.'
-      : error.message);
+    for (const user of state.users) {
+      const row = createElement('tr');
+      const action = createElement('td');
+      const isCustomer = user.profileType === 'customer';
+      const button = createElement('button', 'button button-light table-action', isCustomer ? 'Permissões' : 'Perfil da equipe');
+      button.type = 'button';
+      button.disabled = !isCustomer;
+      button.setAttribute('aria-pressed', String(state.active?.id === user.id));
+      if (isCustomer) {
+        button.addEventListener('click', () => {
+          if (state.dirty && !window.confirm('Descartar as alterações não salvas?')) return;
+          selectUser(user);
+          renderRows();
+        });
+      } else {
+        button.title = 'Contas da equipe seguem as permissões do perfil. Ajuste-as na seção Perfis.';
+      }
+      action.append(button);
+      row.append(
+        createElement('td', '', user.nome),
+        createElement('td', '', user.email),
+        createElement('td', '', `${user.profileName} (${user.profileCode})`),
+        action,
+      );
+      elements.tableBody.append(row);
+    }
   }
+
+  elements.form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!state.active) return;
+    elements.save.disabled = true;
+    elements.formMessage.textContent = 'Salvando permissões…';
+    try {
+      const result = await api(`/admin/users/${state.active.id}/permissions`, {
+        method: 'PUT',
+        body: JSON.stringify({ programCodes: checkedCodes(elements.groups) }),
+      });
+      const saved = new Set(result.programCodes);
+      state.active.programs = state.availablePrograms.filter((program) => saved.has(program.codigo));
+      state.dirty = false;
+      elements.formMessage.textContent = 'Permissões salvas para este usuário.';
+    } catch (error) {
+      elements.formMessage.textContent = error.message;
+      elements.save.disabled = false;
+    }
+  });
+
+  try {
+    const data = await api('/admin/users');
+    state.users = data.users;
+    state.availablePrograms = data.availablePrograms;
+    state.required = new Set(data.requiredProgramCodes);
+    elements.count.textContent = `${state.users.length} usuários`;
+    elements.message.textContent = state.users.length ? '' : 'As contas aparecerão aqui após o cadastro.';
+    renderRows();
+  } catch (error) {
+    elements.tableBody.replaceChildren();
+    elements.message.textContent = error.message;
+  }
+
+  return { hasUnsavedChanges: () => state.dirty };
 }
-
-elements.userSelect.addEventListener('change', () => {
-  if (hasUnsavedChanges && !window.confirm('Descartar as alterações não salvas?')) {
-    elements.userSelect.value = String(activeUser.id);
-    return;
-  }
-  const user = users.find((item) => item.id === Number(elements.userSelect.value));
-  if (user) renderSelectedUser(user);
-});
-
-elements.form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!activeUser) return;
-
-  elements.save.disabled = true;
-  elements.permissionsMessage.textContent = 'Salvando permissões…';
-  const programCodes = [...elements.groups.querySelectorAll('input[type="checkbox"]:checked')]
-    .map((checkbox) => checkbox.value);
-
-  try {
-    const result = await request(`/admin/users/${activeUser.id}/permissions`, {
-      method: 'PUT',
-      body: JSON.stringify({ programCodes }),
-    });
-    const selectedCodes = new Set(result.programCodes);
-    activeUser.programs = availablePrograms.filter((program) => selectedCodes.has(program.codigo));
-    elements.permissionsMessage.textContent = 'Permissões salvas para este usuário.';
-    hasUnsavedChanges = false;
-  } catch (error) {
-    elements.permissionsMessage.textContent = error.message;
-    elements.save.disabled = false;
-  }
-});
-
-elements.logout.addEventListener('click', async () => {
-  elements.logout.disabled = true;
-  try {
-    await request('/auth/logout', { method: 'POST' });
-    window.location.assign('/admin.html');
-  } catch (error) {
-    elements.permissionsMessage.textContent = error.message;
-    elements.logout.disabled = false;
-  }
-});
-
-initialize();

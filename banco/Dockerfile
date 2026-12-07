@@ -5,3 +5,5 @@ FROM postgres:16-alpine
 COPY init/ /docker-entrypoint-initdb.d/
 COPY migrations/20261207_create_program_permissions.sql /docker-entrypoint-initdb.d/zz_program_permissions.sql
 COPY migrations/20261207_create_user_program_permissions.sql /docker-entrypoint-initdb.d/zzz_user_program_permissions.sql
+COPY migrations/20261207_add_profile_permission_management.sql /docker-entrypoint-initdb.d/zzzz_profile_permission_management.sql
+COPY migrations/20261208_unify_admin_pages.sql /docker-entrypoint-initdb.d/zzzzz_unify_admin_pages.sql
