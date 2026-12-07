@@ -9,9 +9,10 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY src ./src
+COPY public ./public
 
 USER node
 
 EXPOSE 3333
 
-CMD ["node", "src/server.js"]
+CMD ["node", "src/localServer.js"]

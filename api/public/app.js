@@ -1,0 +1,383 @@
+const API_URL = window.location.protocol === 'file:' ? 'http://localhost:3333' : '';
+const state = {
+  products: [],
+  stock: [],
+  cart: [],
+  selectedProduct: null,
+  selectedSize: null,
+  checkoutUserId: null,
+  toastTimer: null,
+};
+
+const elements = {
+  productGrid: document.querySelector('#product-grid'),
+  catalogMessage: document.querySelector('#catalog-message'),
+  resultCount: document.querySelector('#result-count'),
+  search: document.querySelector('#search'),
+  brandFilter: document.querySelector('#brand-filter'),
+  categoryFilter: document.querySelector('#category-filter'),
+  sizeFilter: document.querySelector('#size-filter'),
+  productDialog: document.querySelector('#product-dialog'),
+  cartDialog: document.querySelector('#cart-dialog'),
+  cartItems: document.querySelector('#cart-items'),
+  cartEmpty: document.querySelector('#cart-empty'),
+  cartSummary: document.querySelector('#cart-summary'),
+  checkoutForm: document.querySelector('#checkout-form'),
+  checkoutMessage: document.querySelector('#checkout-message'),
+  toast: document.querySelector('#toast'),
+};
+
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+async function api(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers },
+  });
+
+  if (!response.ok) {
+    let message = `Não foi possível concluir a solicitação (${response.status}).`;
+    try {
+      const body = await response.json();
+      if (body.error) message = body.error;
+    } catch {
+      // Mantém a mensagem HTTP quando a resposta não contém JSON.
+    }
+    throw new Error(message);
+  }
+
+  return response.status === 204 ? null : response.json();
+}
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function productStock(productId) {
+  return state.stock.filter((item) => Number(item.produtoId) === Number(productId));
+}
+
+function availableSizes(productId) {
+  return productStock(productId).filter((item) => Number(item.quantidade) > 0);
+}
+
+function finalPrice(product) {
+  return Number(product.precoPromocional ?? product.preco);
+}
+
+function productTone(productId) {
+  return ((Number(productId) - 1) % 6) + 1;
+}
+
+function showCatalogMessage(message, isError = false) {
+  elements.catalogMessage.textContent = message;
+  elements.catalogMessage.classList.toggle('is-error', isError);
+}
+
+function populateFilters(brands, categories) {
+  for (const brand of brands) {
+    const option = createElement('option', '', brand.nome);
+    option.value = brand.id;
+    elements.brandFilter.append(option);
+  }
+
+  for (const category of categories) {
+    const option = createElement('option', '', category.nome);
+    option.value = category.id;
+    elements.categoryFilter.append(option);
+  }
+
+  const sizes = [...new Set(state.stock.map((item) => Number(item.tamanho)))]
+    .filter((size) => Number.isInteger(size))
+    .sort((a, b) => a - b);
+  for (const size of sizes) {
+    const option = createElement('option', '', `BR ${size}`);
+    option.value = size;
+    elements.sizeFilter.append(option);
+  }
+}
+
+function filteredProducts() {
+  const term = elements.search.value.trim().toLocaleLowerCase('pt-BR');
+  const brandId = elements.brandFilter.value;
+  const categoryId = elements.categoryFilter.value;
+  const size = elements.sizeFilter.value;
+
+  return state.products.filter((product) => {
+    const matchesText = !term
+      || `${product.nome} ${product.marca?.nome ?? ''}`.toLocaleLowerCase('pt-BR').includes(term);
+    const matchesBrand = !brandId || String(product.marcaId) === brandId;
+    const matchesCategory = !categoryId || String(product.categoriaId) === categoryId;
+    const matchesSize = !size || availableSizes(product.id).some((item) => Number(item.tamanho) === Number(size));
+    return matchesText && matchesBrand && matchesCategory && matchesSize;
+  });
+}
+
+function renderProducts() {
+  const products = filteredProducts();
+  elements.productGrid.replaceChildren();
+  elements.resultCount.textContent = `${products.length} ${products.length === 1 ? 'modelo' : 'modelos'}`;
+
+  if (!products.length) {
+    elements.productGrid.append(createElement('p', 'empty-state', 'Nenhum modelo encontrado com esses filtros.'));
+    return;
+  }
+
+  for (const product of products) {
+    const sizes = productStock(product.id);
+    const availableCount = sizes.reduce((total, item) => total + Math.max(0, Number(item.quantidade)), 0);
+    const card = createElement('article', 'product-card');
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${product.marca?.nome ?? ''} ${product.nome}, ${money.format(finalPrice(product))}`);
+
+    const art = createElement('div', 'product-art');
+    art.dataset.tone = productTone(product.id);
+    const brand = createElement('span', 'art-brand', product.marca?.nome ?? 'UrbanStep');
+    art.append(brand);
+
+    const badge = createElement('span', `product-badge${availableCount ? '' : ' is-muted'}`, availableCount ? 'Em estoque' : 'Indisponível');
+    art.append(badge);
+
+    const info = createElement('div', 'product-info');
+    info.append(createElement('p', 'product-brand', product.marca?.nome ?? ''));
+    info.append(createElement('h3', 'product-name', product.nome));
+    const bottom = createElement('div', 'product-bottom');
+    const price = createElement('p', 'product-price', money.format(finalPrice(product)));
+    if (product.precoPromocional) {
+      price.append(createElement('span', 'old-price', money.format(Number(product.preco))));
+    }
+    bottom.append(price, createElement('span', 'product-stock', availableCount ? `${availableCount} pares` : 'Sem estoque'));
+    info.append(bottom);
+    card.append(art, info);
+
+    card.addEventListener('click', () => openProduct(product));
+    card.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openProduct(product);
+      }
+    });
+    elements.productGrid.append(card);
+  }
+}
+
+function openProduct(product) {
+  state.selectedProduct = product;
+  const sizes = productStock(product.id).sort((a, b) => Number(a.tamanho) - Number(b.tamanho));
+  state.selectedSize = sizes.find((item) => Number(item.quantidade) > 0) ?? null;
+
+  const art = document.querySelector('#dialog-product-art');
+  art.dataset.tone = productTone(product.id);
+  art.replaceChildren(createElement('span', 'art-brand', product.marca?.nome ?? 'UrbanStep'));
+  document.querySelector('#dialog-product-brand').textContent = `${product.marca?.nome ?? ''} · ${product.categoria?.nome ?? ''}`;
+  document.querySelector('#dialog-product-name').textContent = product.nome;
+  document.querySelector('#dialog-product-description').textContent = product.descricao || 'Um modelo selecionado para acompanhar sua rotina.';
+
+  const price = document.querySelector('#dialog-product-price');
+  price.replaceChildren(document.createTextNode(money.format(finalPrice(product))));
+  if (product.precoPromocional) {
+    price.append(createElement('span', 'old-price', money.format(Number(product.preco))));
+  }
+
+  renderSizeOptions(sizes);
+  elements.productDialog.showModal();
+}
+
+function renderSizeOptions(sizes) {
+  const container = document.querySelector('#dialog-size-options');
+  container.replaceChildren();
+  const availableCount = sizes.reduce((total, item) => total + Math.max(0, Number(item.quantidade)), 0);
+  document.querySelector('#dialog-stock-note').textContent = availableCount ? `${availableCount} pares disponíveis` : 'Sem estoque';
+
+  for (const item of sizes) {
+    const available = Number(item.quantidade) > 0;
+    const button = createElement('button', 'size-option', String(item.tamanho));
+    button.type = 'button';
+    button.disabled = !available;
+    button.setAttribute('aria-pressed', String(state.selectedSize?.id === item.id));
+    button.setAttribute('aria-label', `Tamanho ${item.tamanho}${available ? '' : ', indisponível'}`);
+    button.addEventListener('click', () => {
+      state.selectedSize = item;
+      for (const option of container.children) option.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+    });
+    container.append(button);
+  }
+
+  const addButton = document.querySelector('#add-to-cart');
+  addButton.disabled = !state.selectedSize;
+}
+
+function addToCart() {
+  if (!state.selectedSize || !state.selectedProduct) return;
+  const existing = state.cart.find((line) => Number(line.stock.id) === Number(state.selectedSize.id));
+  const inStock = Number(state.selectedSize.quantidade);
+  if (existing && existing.quantity >= inStock) {
+    showToast('Não há mais pares disponíveis nesse tamanho.');
+    return;
+  }
+  if (existing) existing.quantity += 1;
+  else state.cart.push({ product: state.selectedProduct, stock: state.selectedSize, quantity: 1 });
+
+  updateCart();
+  elements.productDialog.close();
+  showToast('Adicionado à sacola.');
+}
+
+function cartQuantity() {
+  return state.cart.reduce((total, line) => total + line.quantity, 0);
+}
+
+function cartTotal() {
+  return state.cart.reduce((total, line) => total + finalPrice(line.product) * line.quantity, 0);
+}
+
+function updateCart() {
+  const quantity = cartQuantity();
+  document.querySelector('#cart-count').textContent = String(quantity);
+  document.querySelector('#cart-title-count').textContent = quantity ? `(${quantity})` : '';
+  elements.cartItems.replaceChildren();
+  elements.cartEmpty.hidden = quantity > 0;
+  elements.cartSummary.hidden = quantity === 0;
+  elements.checkoutForm.hidden = true;
+  document.querySelector('#cart-total').textContent = money.format(cartTotal());
+
+  for (const [index, line] of state.cart.entries()) {
+    const row = createElement('div', 'cart-line');
+    const art = createElement('div', 'cart-line-art', line.product.marca?.nome ?? 'US');
+    const info = createElement('div');
+    info.append(createElement('p', 'cart-line-name', line.product.nome));
+    info.append(createElement('p', 'cart-line-detail', `Tam. ${line.stock.tamanho} · ${line.quantity} ${line.quantity === 1 ? 'par' : 'pares'}`));
+    const remove = createElement('button', 'cart-remove', 'Remover');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      state.cart.splice(index, 1);
+      updateCart();
+    });
+    info.append(remove);
+    row.append(art, info, createElement('p', 'cart-line-price', money.format(finalPrice(line.product) * line.quantity)));
+    elements.cartItems.append(row);
+  }
+}
+
+function showToast(message) {
+  elements.toast.textContent = message;
+  elements.toast.classList.add('is-visible');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => elements.toast.classList.remove('is-visible'), 2200);
+}
+
+async function createOrder(event) {
+  event.preventDefault();
+  elements.checkoutMessage.textContent = '';
+  const submitButton = document.querySelector('#submit-order');
+  submitButton.disabled = true;
+
+  try {
+    if (!state.checkoutUserId) {
+      const customer = Object.fromEntries(new FormData(elements.checkoutForm));
+      const createdUser = await api('/usuarios', {
+        method: 'POST',
+        body: JSON.stringify(customer),
+      });
+      state.checkoutUserId = createdUser.id;
+    }
+
+    const order = await api('/pedidos', {
+      method: 'POST',
+      body: JSON.stringify({
+        usuarioId: state.checkoutUserId,
+        itens: state.cart.map((line) => ({ estoqueId: line.stock.id, quantidade: line.quantity })),
+      }),
+    });
+
+    document.querySelector('#confirmation-copy').textContent = `Seu pedido #${order.id} foi registrado. Total: ${money.format(Number(order.total))}.`;
+    for (const line of state.cart) {
+      line.stock.quantidade = Math.max(0, Number(line.stock.quantidade) - line.quantity);
+    }
+    state.cart = [];
+    state.checkoutUserId = null;
+    elements.checkoutForm.reset();
+    renderProducts();
+    updateCart();
+    elements.checkoutForm.hidden = true;
+    elements.cartSummary.hidden = true;
+    elements.cartEmpty.hidden = true;
+    document.querySelector('#order-confirmation').hidden = false;
+  } catch (error) {
+    elements.checkoutMessage.textContent = state.checkoutUserId
+      ? `Seu cadastro foi criado, mas o pedido não foi concluído: ${error.message} Tente novamente para continuar com o mesmo cadastro.`
+      : error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+function resetCartDialog() {
+  document.querySelector('#order-confirmation').hidden = true;
+  elements.checkoutForm.hidden = true;
+  elements.checkoutMessage.textContent = '';
+}
+
+function bindEvents() {
+  elements.search.addEventListener('input', renderProducts);
+  elements.brandFilter.addEventListener('change', renderProducts);
+  elements.categoryFilter.addEventListener('change', renderProducts);
+  elements.sizeFilter.addEventListener('change', renderProducts);
+
+  document.querySelector('#clear-filters').addEventListener('click', () => {
+    elements.search.value = '';
+    elements.brandFilter.value = '';
+    elements.categoryFilter.value = '';
+    elements.sizeFilter.value = '';
+    renderProducts();
+  });
+
+  document.querySelector('#open-cart').addEventListener('click', () => {
+    updateCart();
+    elements.cartDialog.showModal();
+  });
+  document.querySelectorAll('[data-close-product]').forEach((button) => {
+    button.addEventListener('click', () => elements.productDialog.close());
+  });
+  document.querySelectorAll('[data-close-cart]').forEach((button) => {
+    button.addEventListener('click', () => {
+      resetCartDialog();
+      elements.cartDialog.close();
+    });
+  });
+  document.querySelector('#add-to-cart').addEventListener('click', addToCart);
+  document.querySelector('#start-checkout').addEventListener('click', () => {
+    elements.cartSummary.hidden = true;
+    elements.checkoutForm.hidden = false;
+    document.querySelector('#customer-name').focus();
+  });
+  elements.checkoutForm.addEventListener('submit', createOrder);
+  elements.cartDialog.addEventListener('close', resetCartDialog);
+}
+
+async function initialize() {
+  bindEvents();
+  try {
+    const [products, brands, categories, stock] = await Promise.all([
+      api('/produtos'),
+      api('/marcas'),
+      api('/categorias'),
+      api('/estoque'),
+    ]);
+
+    state.products = products;
+    state.stock = stock;
+    populateFilters(brands, categories);
+    showCatalogMessage('');
+    renderProducts();
+  } catch (error) {
+    showCatalogMessage(`${error.message} Verifique se a API está em execução e tente recarregar a página.`, true);
+  }
+}
+
+initialize();

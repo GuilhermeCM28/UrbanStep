@@ -1,1 +1,23 @@
 # urbanStep
+
+Loja de tênis com API REST em Node.js/Express e banco PostgreSQL. O frontend da loja é servido pela própria API.
+
+## Executar localmente
+
+1. Copie `.env.example` para `.env`.
+2. Inicie os serviços com `docker compose up --build`.
+3. Acesse a loja em `http://localhost:3333` e a documentação da API em `http://localhost:3333/docs`.
+
+O catálogo, as marcas, as categorias e o estoque são carregados pela API. A finalização cria um cadastro e registra um pedido; o backend atual não processa pagamentos.
+
+## Publicar na Vercel com Supabase
+
+1. Crie um projeto PostgreSQL no Supabase e, no SQL Editor, execute `banco/init/urbanstep.sql` em um banco novo. O script apaga tabelas existentes antes de recriá-las.
+2. Importe este repositório na Vercel e defina **Root Directory** como `api`. O Express será publicado como uma Vercel Function; os arquivos em `api/public` serão servidos pela CDN.
+3. Nas variáveis de ambiente da Vercel, configure:
+   - `DATABASE_URL`: string **Transaction pooler** do Supabase, obtida em **Connect**. Mantenha-a como segredo; não a coloque no repositório.
+   - `DB_SSL=true`
+   - `DB_POOL_MAX=1`
+4. Faça o deploy e valide `/health`, `/produtos` e `/docs` no domínio gerado.
+
+O projeto também mantém o modo local: `npm run dev` e Docker usam as variáveis `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` e `DB_PORT` do `.env`.
