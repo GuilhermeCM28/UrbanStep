@@ -11,6 +11,7 @@ Loja de tênis com API REST em Node.js/Express e banco PostgreSQL. O frontend da
 O catálogo, as marcas, as categorias e o estoque são carregados pela API. A finalização cria um cadastro e registra um pedido; o backend atual não processa pagamentos.
 A página pública `/drops.html` lista automaticamente os drops cadastrados pela administração.
 O perfil de cliente fica em `/perfil.html` e reúne itens salvos, pedidos e reservas de drops.
+O perfil administrativo fica em `/admin-profile.html` e mostra os dados da sessão e as permissões efetivas do perfil, em modo somente leitura; o login continua usando `ADMIN_EMAIL` e `ADMIN_PASSWORD`.
 As permissões ficam nas tabelas `perfis`, `programas` e `programa_perfil`; o backend verifica perfil, rota e método HTTP em cada operação protegida. Para ajustar uma permissão, altere a associação em `programa_perfil`.
 Para criar um perfil e conceder operações, cadastre o perfil com `tipo_perfil` `staff` ou `customer` e associe os programas desejados:
 

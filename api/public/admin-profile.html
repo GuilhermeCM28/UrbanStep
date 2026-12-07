@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f2">
+    <meta name="description" content="Perfil administrativo e permissões da UrbanStep.">
+    <title>Perfil administrativo — UrbanStep</title>
+    <link rel="stylesheet" href="/admin.css?v=3fcbff4">
+    <link rel="stylesheet" href="/admin-profile.css?v=1">
+    <script src="/admin-profile.js?v=1" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="/">urban<span>step</span></a>
+      <nav class="profile-nav" aria-label="Navegação administrativa">
+        <a class="back-link" href="/admin.html">Operações da API</a>
+        <a class="back-link" href="/">Voltar à loja</a>
+      </nav>
+    </header>
+    <main class="profile-main">
+      <section id="profile-loading" class="profile-status" role="status">Carregando perfil…</section>
+      <section id="profile-denied" class="profile-status" role="alert" hidden>
+        <p class="eyebrow">ACESSO RESTRITO</p>
+        <h1>Perfil administrativo indisponível</h1>
+        <p id="profile-error" class="intro-copy"></p>
+        <a class="button button-dark" href="/admin.html">Acessar painel</a>
+      </section>
+      <div id="profile-content" hidden>
+        <header class="profile-heading">
+          <div>
+            <p class="eyebrow">URBANSTEP · ADMINISTRAÇÃO</p>
+            <h1>Perfil administrativo</h1>
+            <p class="intro-copy">Identidade da sessão e permissões associadas ao perfil atual.</p>
+          </div>
+          <button type="button" class="button button-light" id="logout-button">Sair</button>
+        </header>
+
+        <section class="profile-card" aria-labelledby="identity-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">SESSÃO ATUAL</p>
+              <h2 id="identity-title">Identificação</h2>
+            </div>
+            <span class="profile-badge" id="profile-badge">Equipe</span>
+          </div>
+          <dl class="identity-grid">
+            <div><dt>Nome</dt><dd id="profile-name"></dd></div>
+            <div><dt>E-mail</dt><dd id="profile-email"></dd></div>
+            <div><dt>Código do perfil</dt><dd id="profile-code"></dd></div>
+            <div><dt>Tipo de conta</dt><dd id="account-type"></dd></div>
+          </dl>
+        </section>
+
+        <section class="profile-card" aria-labelledby="permissions-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ACESSO EFETIVO</p>
+              <h2 id="permissions-title">Permissões deste perfil</h2>
+            </div>
+            <span class="permission-count" id="permission-count"></span>
+          </div>
+          <p class="profile-note">A lista é somente para consulta. As permissões são definidas no banco pelas tabelas <code>perfis</code>, <code>programas</code> e <code>programa_perfil</code>.</p>
+          <p id="permissions-message" class="profile-message" role="status"></p>
+          <div id="permission-groups" class="permission-groups"></div>
+        </section>
+
+        <aside class="profile-note profile-login-note">
+          O login administrativo permanece configurado no servidor por <code>ADMIN_EMAIL</code> e <code>ADMIN_PASSWORD</code>. Esta tela não exibe nem altera credenciais.
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

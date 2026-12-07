@@ -4,6 +4,7 @@ const elements = {
   loginMessage: document.querySelector('#login-message'),
   workspace: document.querySelector('#workspace'),
   adminName: document.querySelector('#admin-name'),
+  profileLink: document.querySelector('#admin-profile-link'),
   logoutButton: document.querySelector('#logout-button'),
   groups: document.querySelector('#operation-groups'),
   workspaceMessage: document.querySelector('#workspace-message'),
@@ -48,6 +49,7 @@ async function enterWorkspace(user) {
   elements.loginPanel.hidden = true;
   elements.workspace.hidden = false;
   elements.adminName.textContent = user.nome;
+  elements.profileLink.hidden = !permissions.has('frontend:admin.panel');
   elements.loginMessage.textContent = '';
   await loadOperations(permissions);
 }
